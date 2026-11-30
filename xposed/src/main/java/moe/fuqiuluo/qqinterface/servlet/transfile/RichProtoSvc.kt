@@ -163,6 +163,10 @@ internal object RichProtoSvc: BaseSvc() {
     private var cachedC2CRKey: String = ""
     @Volatile
     private var cachedC2CRKeyExpireAt: Long = 0L
+    @Volatile
+    private var cachedGroupRKey: String = ""
+    @Volatile
+    private var cachedGroupRKeyExpireAt: Long = 0L
 
     private data class RKeyEntry(val rkey: String, val ttlSec: Long, val type: Int)
 
@@ -267,16 +271,20 @@ internal object RichProtoSvc: BaseSvc() {
         return emptyList()
     }
 
-    private val pendingRKeyDeferred = AtomicReference<CompletableDeferred<String>?>(null)
+    private val pendingRKeyRefresh = AtomicReference<CompletableDeferred<Boolean>?>(null)
 
-    suspend fun getC2CRKey(): String {
-        val now = System.currentTimeMillis()
-        if (cachedC2CRKey.isNotEmpty() && now < cachedC2CRKeyExpireAt) {
-            return cachedC2CRKey
+    private fun appendRKey(baseUrl: String, rkey: String): String {
+        return when {
+            rkey.startsWith("&") -> "$baseUrl$rkey"
+            rkey.startsWith("rkey=") -> "$baseUrl&$rkey"
+            else -> "$baseUrl&rkey=$rkey"
         }
-        val newDeferred = CompletableDeferred<String>()
-        val isLeader = pendingRKeyDeferred.compareAndSet(null, newDeferred)
-        val deferred = if (isLeader) newDeferred else (pendingRKeyDeferred.get() ?: return cachedC2CRKey)
+    }
+
+    private suspend fun refreshRKeys(): Boolean {
+        val newDeferred = CompletableDeferred<Boolean>()
+        val isLeader = pendingRKeyRefresh.compareAndSet(null, newDeferred)
+        val deferred = if (isLeader) newDeferred else (pendingRKeyRefresh.get() ?: return false)
 
         var protoReqMgr: IProtoReqManager? = null
         var protoReq: ProtoReqManagerImpl.ProtoReq? = null
@@ -298,16 +306,16 @@ internal object RichProtoSvc: BaseSvc() {
                     setEasyRetryMode()
                     tryTime = 6000
                     callback = ProtoReqManagerImpl.IProtoRespBack { protoResp, _ ->
-                        var resultRKey = ""
+                        var ok = false
                         try {
                             val from = protoResp?.resp
                             if (from == null) {
-                                LogCenter.log("getC2CRKey ProtoReq resp is null", Level.WARN)
+                                LogCenter.log("refreshRKeys ProtoReq resp is null", Level.WARN)
                                 return@IProtoRespBack
                             }
                             val raw = from.wupBuffer
                             if (raw == null || raw.isEmpty()) {
-                                LogCenter.log("getC2CRKey ProtoReq empty wupBuffer, code=${from.resultCode}", Level.WARN)
+                                LogCenter.log("refreshRKeys ProtoReq empty wupBuffer, code=${from.resultCode}", Level.WARN)
                                 return@IProtoRespBack
                             }
                             val body = when {
@@ -328,32 +336,43 @@ internal object RichProtoSvc: BaseSvc() {
                             }
                             if (body.uint32_result.get() != 0) {
                                 LogCenter.log(
-                                    "getC2CRKey ProtoReq failed, code=${from.resultCode}, ret=${body.uint32_result.get()}",
+                                    "refreshRKeys ProtoReq failed, code=${from.resultCode}, ret=${body.uint32_result.get()}",
                                     Level.WARN
                                 )
                                 return@IProtoRespBack
                             }
                             val bodyBytes = body.bytes_bodybuffer.get().toByteArray()
                             val entries = extractRKeys(bodyBytes)
-                            val target = entries.firstOrNull { it.type == 10 } ?: entries.firstOrNull()
-                            if (target != null && target.rkey.isNotEmpty()) {
-                                val ttlMs = (target.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
-                                cachedC2CRKey = target.rkey
-                                cachedC2CRKeyExpireAt = System.currentTimeMillis() + ttlMs
-                                resultRKey = target.rkey
-                                LogCenter.log("getC2CRKey ok via ProtoReq, ttl=${target.ttlSec}s", Level.INFO)
+                            val nowMs = System.currentTimeMillis()
+                            val c2cEntry = entries.firstOrNull { it.type == 10 } ?: entries.firstOrNull()
+                            val groupEntry = entries.firstOrNull { it.type == 20 } ?: entries.getOrNull(1)
+                            if (c2cEntry != null && c2cEntry.rkey.isNotEmpty()) {
+                                val ttlMs = (c2cEntry.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
+                                cachedC2CRKey = c2cEntry.rkey
+                                cachedC2CRKeyExpireAt = nowMs + ttlMs
+                                ok = true
+                            }
+                            if (groupEntry != null && groupEntry.rkey.isNotEmpty()) {
+                                val ttlMs = (groupEntry.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
+                                cachedGroupRKey = groupEntry.rkey
+                                cachedGroupRKeyExpireAt = nowMs + ttlMs
+                                ok = true
+                            }
+                            if (ok) {
+                                val desc = entries.joinToString(",") { it.type.toString() + ":" + it.ttlSec + "s" }
+                                LogCenter.log("refreshRKeys ok via ProtoReq, entries=$desc", Level.INFO)
                             } else {
                                 LogCenter.log(
-                                    "getC2CRKey ProtoReq empty entries, code=${from.resultCode}, body=${bodyBytes.toHexString().take(80)}",
+                                    "refreshRKeys ProtoReq empty entries, code=${from.resultCode}, body=${bodyBytes.toHexString().take(80)}",
                                     Level.WARN
                                 )
                             }
                         } catch (e: Throwable) {
-                            LogCenter.log("getC2CRKey ProtoReq parse error: ${e.message}", Level.WARN)
+                            LogCenter.log("refreshRKeys ProtoReq parse error: ${e.message}", Level.WARN)
                         } finally {
-                            pendingRKeyDeferred.compareAndSet(newDeferred, null)
+                            pendingRKeyRefresh.compareAndSet(newDeferred, null)
                             if (!newDeferred.isCompleted) {
-                                newDeferred.complete(resultRKey)
+                                newDeferred.complete(ok)
                             }
                         }
                     }
@@ -363,10 +382,10 @@ internal object RichProtoSvc: BaseSvc() {
                 protoReqMgr = mgr
                 mgr.sendProtoReq(req)
             } catch (e: Throwable) {
-                LogCenter.log("getC2CRKey ProtoReq send error: ${e.message}", Level.WARN)
-                pendingRKeyDeferred.compareAndSet(newDeferred, null)
-                if (!newDeferred.isCompleted) newDeferred.complete("")
-                return ""
+                LogCenter.log("refreshRKeys ProtoReq send error: ${e.message}", Level.WARN)
+                pendingRKeyRefresh.compareAndSet(newDeferred, null)
+                if (!newDeferred.isCompleted) newDeferred.complete(false)
+                return false
             }
         }
 
@@ -375,43 +394,65 @@ internal object RichProtoSvc: BaseSvc() {
             if (isLeader) {
                 val localReq = protoReq
                 runCatching { if (localReq != null) protoReqMgr?.cancelReq(localReq) }
-                pendingRKeyDeferred.compareAndSet(newDeferred, null)
-                if (!newDeferred.isCompleted) newDeferred.complete("")
-                LogCenter.log("getC2CRKey ProtoReq timeout (6s)", Level.WARN)
+                pendingRKeyRefresh.compareAndSet(newDeferred, null)
+                if (!newDeferred.isCompleted) newDeferred.complete(false)
+                LogCenter.log("refreshRKeys ProtoReq timeout (6s)", Level.WARN)
             }
-            return ""
+            return false
         }
         return res
+    }
+
+    suspend fun getC2CRKey(): String {
+        if (cachedC2CRKey.isNotEmpty() && System.currentTimeMillis() < cachedC2CRKeyExpireAt) {
+            return cachedC2CRKey
+        }
+        refreshRKeys()
+        return if (System.currentTimeMillis() < cachedC2CRKeyExpireAt) cachedC2CRKey else ""
+    }
+
+    suspend fun getGroupRKey(): String {
+        if (cachedGroupRKey.isNotEmpty() && System.currentTimeMillis() < cachedGroupRKeyExpireAt) {
+            return cachedGroupRKey
+        }
+        refreshRKeys()
+        return if (System.currentTimeMillis() < cachedGroupRKeyExpireAt) cachedGroupRKey else ""
+    }
+
+    private suspend fun resolveNtPicUrl(rawUrl: String?, isGroup: Boolean): String? {
+        val raw = rawUrl?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val baseUrl = when {
+            raw.startsWith("http://") || raw.startsWith("https://") -> raw
+            raw.startsWith("/download") -> "https://multimedia.nt.qq.com.cn$raw"
+            raw.startsWith("/") -> if (isGroup) "https://gchat.qpic.cn$raw" else "https://c2cpicdw.qpic.cn$raw"
+            else -> return null
+        }
+        if (baseUrl.contains("multimedia.nt.qq.com.cn") && !baseUrl.contains("rkey=")) {
+            val useGroupRKey = baseUrl.contains("appid=1407") || (isGroup && !baseUrl.contains("appid=1406"))
+            val rkey = if (useGroupRKey) getGroupRKey() else getC2CRKey()
+            if (rkey.isNotEmpty()) {
+                return appendRKey(baseUrl, rkey)
+            }
+            if (isGroup) return null
+        }
+        return baseUrl
     }
 
     suspend fun getC2CPicDownUrl(
         md5: String,
         originImageUrl: String?
     ): String {
-        val raw = originImageUrl?.trim().orEmpty()
-        if (raw.isNotEmpty()) {
-            val baseUrl = when {
-                raw.startsWith("http://") || raw.startsWith("https://") -> raw
-                raw.startsWith("/download") -> "https://multimedia.nt.qq.com.cn$raw"
-                raw.startsWith("/") -> "https://c2cpicdw.qpic.cn$raw"
-                else -> ""
-            }
-            if (baseUrl.isNotEmpty()) {
-                if (baseUrl.contains("multimedia.nt.qq.com.cn") && !baseUrl.contains("rkey=")) {
-                    val rkey = getC2CRKey()
-                    if (rkey.isNotEmpty()) {
-                        return when {
-                            rkey.startsWith("&") -> "$baseUrl$rkey"
-                            rkey.startsWith("rkey=") -> "$baseUrl&$rkey"
-                            else -> "$baseUrl&rkey=$rkey"
-                        }
-                    }
-                }
-                return baseUrl
-            }
-        }
-        return getC2CPicDownUrl(md5)
+        return resolveNtPicUrl(originImageUrl, isGroup = false) ?: getC2CPicDownUrl(md5)
     }
+
+    suspend fun getGroupPicDownUrl(
+        md5: String,
+        originImageUrl: String?
+    ): String {
+        return resolveNtPicUrl(originImageUrl, isGroup = true) ?: getGroupPicDownUrl(md5)
+    }
+
 
     fun getGuildPicDownUrl(md5: String): String {
         return "https://gchat.qpic.cn/qmeetpic/0/0-0-${md5.uppercase()}/0?term=2"
