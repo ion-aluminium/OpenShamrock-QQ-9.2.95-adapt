@@ -268,7 +268,11 @@ internal object RichProtoSvc: BaseSvc() {
         }
         return try {
             val reqBytes = "0a130a05080110ca011206a80602b006011a0208022204080a0814".hex2ByteArray()
-            val buffer = sendOidbAW("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes) ?: return ""
+            val buffer = sendOidbAW("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes)
+            if (buffer == null) {
+                LogCenter.log("getC2CRKey failed: sendOidbAW returned null", Level.WARN)
+                return ""
+            }
             val body = oidb_sso.OIDBSSOPkg()
             body.mergeFrom(buffer.slice(4))
             if (body.uint32_result.get() != 0) {
