@@ -29,6 +29,13 @@ import tencent.im.oidb.cmd0x6d6.oidb_0x6d6
 import tencent.im.oidb.cmd0xe37.cmd0xe37
 import tencent.im.oidb.oidb_sso
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
+import moe.fuqiuluo.shamrock.utils.DeflateTools
+import moe.fuqiuluo.shamrock.xposed.helper.internal.DynamicReceiver
+import moe.fuqiuluo.shamrock.xposed.helper.internal.IPCRequest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 internal object RichProtoSvc: BaseSvc() {
     suspend fun getGuildFileDownUrl(peerId: String, channelId: String, fileId: String, bizId: Int): String {
@@ -261,40 +268,72 @@ internal object RichProtoSvc: BaseSvc() {
         return emptyList()
     }
 
+    private val rkeyReceiverRegistered = AtomicBoolean(false)
+    private val pendingRKeyDeferred = AtomicReference<CompletableDeferred<String>?>(null)
+
+    private fun ensureRKeyReceiverRegistered() {
+        if (rkeyReceiverRegistered.compareAndSet(false, true)) {
+            DynamicReceiver.register("OidbSvcTrpcTcp.0x9067_202", IPCRequest { intent ->
+                try {
+                    val raw = intent.getByteArrayExtra("buffer") ?: return@IPCRequest
+                    val body = oidb_sso.OIDBSSOPkg()
+                    if (raw.size >= 5 && raw[4] == 120.toByte()) {
+                        val payload = DeflateTools.uncompress(raw.slice(4))
+                        body.mergeFrom(payload)
+                    } else {
+                        body.mergeFrom(raw.slice(4))
+                        if (body.bytes_bodybuffer.get().size() == 0 && body.uint32_result.get() == 0) {
+                            body.mergeFrom(raw)
+                        }
+                    }
+                    if (body.uint32_result.get() != 0) {
+                        LogCenter.log("getC2CRKey failed, ret=${body.uint32_result.get()}", Level.WARN)
+                        pendingRKeyDeferred.getAndSet(null)?.complete("")
+                        return@IPCRequest
+                    }
+                    val entries = extractRKeys(body.bytes_bodybuffer.get().toByteArray())
+                    val target = entries.firstOrNull { it.type == 10 } ?: entries.firstOrNull()
+                    if (target != null && target.rkey.isNotEmpty()) {
+                        val ttlMs = (target.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
+                        cachedC2CRKey = target.rkey
+                        cachedC2CRKeyExpireAt = System.currentTimeMillis() + ttlMs
+                        LogCenter.log("getC2CRKey ok, ttl=${target.ttlSec}s", Level.INFO)
+                        pendingRKeyDeferred.getAndSet(null)?.complete(target.rkey)
+                    } else {
+                        LogCenter.log("getC2CRKey empty response, body=${body.bytes_bodybuffer.get().toByteArray().toHexString().take(80)}", Level.WARN)
+                        pendingRKeyDeferred.getAndSet(null)?.complete("")
+                    }
+                } catch (e: Throwable) {
+                    LogCenter.log("getC2CRKey parse error: ${e.message}", Level.WARN)
+                    pendingRKeyDeferred.getAndSet(null)?.complete("")
+                }
+            })
+        }
+    }
+
     suspend fun getC2CRKey(): String {
         val now = System.currentTimeMillis()
         if (cachedC2CRKey.isNotEmpty() && now < cachedC2CRKeyExpireAt) {
             return cachedC2CRKey
         }
-        return try {
+        ensureRKeyReceiverRegistered()
+        val deferred = CompletableDeferred<String>()
+        pendingRKeyDeferred.set(deferred)
+        try {
             val reqBytes = "0a130a05080110ca011206a80602b006011a0208022204080a0814".hex2ByteArray()
-            val buffer = sendOidbAW("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes)
-            if (buffer == null) {
-                LogCenter.log("getC2CRKey failed: sendOidbAW returned null", Level.WARN)
-                return ""
-            }
-            val body = oidb_sso.OIDBSSOPkg()
-            body.mergeFrom(buffer.slice(4))
-            if (body.uint32_result.get() != 0) {
-                LogCenter.log("getC2CRKey failed, ret=${body.uint32_result.get()}", Level.WARN)
-                return ""
-            }
-            val entries = extractRKeys(body.bytes_bodybuffer.get().toByteArray())
-            val target = entries.firstOrNull { it.type == 10 } ?: entries.firstOrNull()
-            if (target != null && target.rkey.isNotEmpty()) {
-                val ttlMs = (target.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
-                cachedC2CRKey = target.rkey
-                cachedC2CRKeyExpireAt = now + ttlMs
-                LogCenter.log("getC2CRKey ok, ttl=${target.ttlSec}s", Level.INFO)
-                target.rkey
-            } else {
-                LogCenter.log("getC2CRKey empty response", Level.WARN)
-                ""
-            }
+            BaseSvc.sendTrpcOidb("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes, BaseSvc.nextSeq())
         } catch (e: Throwable) {
-            LogCenter.log("getC2CRKey error: ${e.message}", Level.WARN)
-            ""
+            LogCenter.log("getC2CRKey send error: ${e.message}", Level.WARN)
+            pendingRKeyDeferred.compareAndSet(deferred, null)
+            return ""
         }
+        val res = withTimeoutOrNull(5000L) { deferred.await() }
+        if (res == null) {
+            pendingRKeyDeferred.compareAndSet(deferred, null)
+            LogCenter.log("getC2CRKey timeout (5s)", Level.WARN)
+            return ""
+        }
+        return res
     }
 
     suspend fun getC2CPicDownUrl(

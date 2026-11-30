@@ -53,9 +53,9 @@ internal abstract class BaseSvc {
                             val buffer = it.getByteArrayExtra("buffer")!!
                             continuation.resume(buffer)
                         })
+                        if (trpc) sendTrpcOidb(cmd, cmdId, serviceId, data, seq)
+                        else sendOidb(cmd, cmdId, serviceId, data, seq)
                     }
-                    if (trpc) sendTrpcOidb(cmd, cmdId, serviceId, data, seq)
-                    else sendOidb(cmd, cmdId, serviceId, data, seq)
                 }
             }.also {
                 if (it == null)

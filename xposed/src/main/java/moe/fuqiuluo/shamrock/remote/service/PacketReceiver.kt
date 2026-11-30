@@ -17,6 +17,7 @@ import mqq.app.MobileQQ
 internal object PacketReceiver {
     private val allowCommandList: MutableSet<String> by lazy { mutableSetOf(
         "trpc.msg.olpush.OlPushService.MsgPush",
+        "OidbSvcTrpcTcp.0x9067_202",
 
     ) } // 非动态注册，永久常驻的包
     private val HandlerByIpcSet = hashSetOf<String>()

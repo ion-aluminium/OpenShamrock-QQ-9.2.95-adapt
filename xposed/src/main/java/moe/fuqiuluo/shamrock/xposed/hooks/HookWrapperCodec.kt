@@ -73,9 +73,10 @@ internal class HookWrapperCodec: IAction {
     }
 
     private fun hookReceive(thiz: Any, thizClass: Class<*>) {
-        val onResponse = thizClass.getDeclaredMethod("onResponse", Integer.TYPE, Any::class.java, Integer.TYPE)
-        //LogCenter.log("HookWrapperCodec: onResponse = $onResponse", Level.INFO)
-        DynamicReceiver.register("fake_packet", IPCRequest {
+        runCatching {
+            val onResponse = thizClass.getDeclaredMethod("onResponse", Integer.TYPE, Any::class.java, Integer.TYPE)
+            //LogCenter.log("HookWrapperCodec: onResponse = $onResponse", Level.INFO)
+            DynamicReceiver.register("fake_packet", IPCRequest {
             val uin = it.getStringExtra("package_uin")!!
             val cmd = it.getStringExtra("package_cmd")!!
             val seq = it.getIntExtra("package_seq", 0)
@@ -91,9 +92,15 @@ internal class HookWrapperCodec: IAction {
             from.uin = uin
             from.appSeq = seq
             onResponse.invoke(thiz, 0, from, 0)
-        })
+            })
+        }.onFailure {
+            LogCenter.log("HookWrapperCodec: fake_packet setup failed: ${it.message}", Level.WARN)
+        }
+        LogCenter.log("HookWrapperCodec: hooked onResponse on ${thizClass.name}", Level.INFO)
         thizClass.hookMethod("onResponse").before {
-            val from = it.args[1] as FromServiceMsg
+            val idx = it.args.indexOfFirst { arg -> arg is FromServiceMsg }
+            if (idx < 0) return@before
+            val from = it.args[idx] as FromServiceMsg
             try {
                 if ("SSO.LoginMerge" == from.serviceCmd) {
                     val merge = SSOLoginMerge.BusiBuffData()
@@ -122,12 +129,15 @@ internal class HookWrapperCodec: IAction {
                     }
                 }
             } finally {
-                it.args[1] = from
+                it.args[idx] = from
             }
         }
     }
 
     private fun pushOnReceive(fromServiceMsg: FromServiceMsg) {
+        if (fromServiceMsg.serviceCmd.contains("0x9067")) {
+            LogCenter.log("MSF recv 0x9067: cmd=${fromServiceMsg.serviceCmd}, code=${fromServiceMsg.resultCode}, len=${fromServiceMsg.wupBuffer?.size}", Level.INFO)
+        }
         PacketReceiver.internalOnReceive(fromServiceMsg)
     }
 }
