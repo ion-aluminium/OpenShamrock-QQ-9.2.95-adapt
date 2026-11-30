@@ -28,7 +28,7 @@ internal class ListenShamrockUpdate: IAction {
                 "android.intent.action.PACKAGE_REMOVED",
                 "android.intent.action.PACKAGE_REPLACED" -> {
                     val packageName = intent.data?.schemeSpecificPart
-                    if (packageName == "moe.fuqiuluo.shamrock") {
+                    if (packageName == "com.local.notehelper") {
                         LogCenter.log("Shamrock更新, QQ已经自我销毁。")
                         Process.killProcess(Process.myPid())
                         exitProcess(0)

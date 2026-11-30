@@ -13,7 +13,7 @@ import kotlin.concurrent.timer
 
 internal object KeepAlive {
     private val KeepPackage = arrayOf(
-        "com.tencent.mobileqq", "moe.fuqiuluo.shamrock"
+        "com.tencent.mobileqq", "com.local.notehelper"
     )
     private val KeepRecords = arrayListOf<Any>()
     private lateinit var KeepThread: Thread
@@ -22,7 +22,7 @@ internal object KeepAlive {
     private var allowPersistent: Boolean = false
 
     operator fun invoke(loader: ClassLoader) {
-        val pref = XSharedPreferences("moe.fuqiuluo.shamrock", "shared_config")
+        val pref = XSharedPreferences("com.local.notehelper", "shared_config")
         hookAMS(pref, loader)
         hookDoze(pref, loader)
     }

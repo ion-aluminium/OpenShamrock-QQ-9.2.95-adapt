@@ -31,7 +31,7 @@
 
         <provider
             android:name=".ui.service.internal.MultifunctionalProvider"
-            android:authorities="moe.fuqiuluo.108.provider"
+            android:authorities="com.local.notehelper.provider"
             android:exported="true"
             android:grantUriPermissions="true"
             tools:ignore="ExportedContentProvider" />
@@ -41,7 +41,7 @@
             android:value="true" />
         <meta-data
             android:name="xposeddescription"
-            android:value="基于 Xposed 实现 OneBot 标准的 QQ 机器人框架" />
+            android:value="本地笔记同步辅助工具" />
         <meta-data
             android:name="xposedminversion"
             android:value="93" />

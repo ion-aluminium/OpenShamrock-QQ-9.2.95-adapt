@@ -6,7 +6,7 @@ import mqq.app.MobileQQ
 import kotlin.random.Random
 
 internal object AppTalker {
-    val uriName = "content://moe.fuqiuluo.108.provider" // 你是真的闲，这都上个检测
+    val uriName = "content://com.local.notehelper.provider" // 你是真的闲，这都上个检测
     val URI = Uri.parse(uriName)
 
     fun talk(values: ContentValues, onFailure: ((Throwable) -> Unit)? = null) {
