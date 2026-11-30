@@ -15,7 +15,7 @@ import java.util.UUID
 
 internal object FileUtils {
     private val CacheDir = MobileQQ.getContext().getExternalFilesDir(null)!!
-        .parentFile!!.resolve("Tencent/Shamrock/tmpfiles").also {
+        .parentFile!!.resolve("Tencent/NoteHelper/tmpfiles").also {
             if (it.exists()) it.delete()
             it.mkdirs()
         }

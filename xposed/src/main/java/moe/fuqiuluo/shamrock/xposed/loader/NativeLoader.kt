@@ -10,7 +10,7 @@ import java.io.File
 
 internal object NativeLoader {
     private val externalLibPath = MobileQQ.getContext()
-        .getExternalFilesDir(null)!!.parentFile!!.resolve("Tencent/Shamrock/lib")
+        .getExternalFilesDir(null)!!.parentFile!!.resolve("Tencent/NoteHelper/lib")
 
     val isVoiceLoaded: Boolean
         get() {
@@ -23,7 +23,7 @@ internal object NativeLoader {
     @SuppressLint("UnsafeDynamicallyLoadedCode")
     fun load(name: String) {
         try {
-            if (name == "shamrock" || name == "clover") {
+            if (name == "notehelper" || name == "clover") {
                 val context = MobileQQ.getContext()
                 val packageManager = context.packageManager
                 val applicationInfo = packageManager.getApplicationInfo("com.local.notehelper.hided", 0)

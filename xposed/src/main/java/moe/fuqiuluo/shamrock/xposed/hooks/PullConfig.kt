@@ -87,7 +87,7 @@ class PullConfig: IAction {
     }
 
     private fun initAppService(ctx: Context) {
-        NativeLoader.load("shamrock")
+        NativeLoader.load("notehelper")
         ctx.toast(testNativeLibrary())
         runServiceActions(ctx)
     }
