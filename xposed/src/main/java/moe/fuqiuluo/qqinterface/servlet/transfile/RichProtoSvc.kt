@@ -153,6 +153,175 @@ internal object RichProtoSvc: BaseSvc() {
         return "https://c2cpicdw.qpic.cn/offpic_new/0/123-0-${md5.uppercase()}/0?term=2"
     }
 
+    @Volatile
+    private var cachedC2CRKey: String = ""
+    @Volatile
+    private var cachedC2CRKeyExpireAt: Long = 0L
+
+    private data class RKeyEntry(val rkey: String, val ttlSec: Long, val type: Int)
+
+    private fun readVarint(data: ByteArray, start: Int): Pair<Long, Int> {
+        var value = 0L
+        var shift = 0
+        var pos = start
+        while (pos < data.size && shift < 64) {
+            val b = data[pos++].toInt() and 0xFF
+            value = value or ((b and 0x7F).toLong() shl shift)
+            if ((b and 0x80) == 0) break
+            shift += 7
+        }
+        return value to pos
+    }
+
+    private fun skipField(data: ByteArray, wireType: Int, start: Int): Int {
+        return when (wireType) {
+            0 -> readVarint(data, start).second
+            1 -> (start + 8).coerceAtMost(data.size)
+            2 -> {
+                val (len, next) = readVarint(data, start)
+                if (len < 0 || len > data.size - next) data.size else next + len.toInt()
+            }
+            5 -> (start + 4).coerceAtMost(data.size)
+            else -> data.size
+        }
+    }
+
+    private fun parseRKeyInfo(data: ByteArray): RKeyEntry {
+        var rkey = ""
+        var ttlSec = 1800L
+        var type = 0
+        var pos = 0
+        while (pos < data.size) {
+            val (tag, next) = readVarint(data, pos)
+            val fieldNum = (tag ushr 3).toInt()
+            val wireType = (tag and 7L).toInt()
+            pos = next
+            when {
+                fieldNum == 1 && wireType == 2 -> {
+                    val (len, p) = readVarint(data, pos)
+                    if (len < 0 || len > data.size - p) break
+                    val end = p + len.toInt()
+                    rkey = String(data, p, end - p, Charsets.UTF_8)
+                    pos = end
+                }
+                fieldNum == 2 && wireType == 0 -> {
+                    val (v, p) = readVarint(data, pos)
+                    if (v > 0) ttlSec = v
+                    pos = p
+                }
+                fieldNum == 5 && wireType == 0 -> {
+                    val (v, p) = readVarint(data, pos)
+                    type = v.toInt()
+                    pos = p
+                }
+                else -> pos = skipField(data, wireType, pos)
+            }
+        }
+        return RKeyEntry(rkey, ttlSec, type)
+    }
+
+    private fun parseDownloadRKeyRsp(data: ByteArray): List<RKeyEntry> {
+        val list = mutableListOf<RKeyEntry>()
+        var pos = 0
+        while (pos < data.size) {
+            val (tag, next) = readVarint(data, pos)
+            val fieldNum = (tag ushr 3).toInt()
+            val wireType = (tag and 7L).toInt()
+            pos = next
+            if (fieldNum == 1 && wireType == 2) {
+                val (len, p) = readVarint(data, pos)
+                if (len < 0 || len > data.size - p) break
+                val end = p + len.toInt()
+                val entry = parseRKeyInfo(data.copyOfRange(p, end))
+                if (entry.rkey.isNotEmpty()) list.add(entry)
+                pos = end
+            } else {
+                pos = skipField(data, wireType, pos)
+            }
+        }
+        return list
+    }
+
+    private fun extractRKeys(respBytes: ByteArray): List<RKeyEntry> {
+        var pos = 0
+        while (pos < respBytes.size) {
+            val (tag, next) = readVarint(respBytes, pos)
+            val fieldNum = (tag ushr 3).toInt()
+            val wireType = (tag and 7L).toInt()
+            pos = next
+            if (fieldNum == 4 && wireType == 2) {
+                val (len, p) = readVarint(respBytes, pos)
+                if (len < 0 || len > respBytes.size - p) break
+                val end = p + len.toInt()
+                return parseDownloadRKeyRsp(respBytes.copyOfRange(p, end))
+            } else {
+                pos = skipField(respBytes, wireType, pos)
+            }
+        }
+        return emptyList()
+    }
+
+    suspend fun getC2CRKey(): String {
+        val now = System.currentTimeMillis()
+        if (cachedC2CRKey.isNotEmpty() && now < cachedC2CRKeyExpireAt) {
+            return cachedC2CRKey
+        }
+        return try {
+            val reqBytes = "0a130a05080110ca011206a80602b006011a0208022204080a0814".hex2ByteArray()
+            val buffer = sendOidbAW("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes) ?: return ""
+            val body = oidb_sso.OIDBSSOPkg()
+            body.mergeFrom(buffer.slice(4))
+            if (body.uint32_result.get() != 0) {
+                LogCenter.log("getC2CRKey failed, ret=${body.uint32_result.get()}", Level.WARN)
+                return ""
+            }
+            val entries = extractRKeys(body.bytes_bodybuffer.get().toByteArray())
+            val target = entries.firstOrNull { it.type == 10 } ?: entries.firstOrNull()
+            if (target != null && target.rkey.isNotEmpty()) {
+                val ttlMs = (target.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
+                cachedC2CRKey = target.rkey
+                cachedC2CRKeyExpireAt = now + ttlMs
+                LogCenter.log("getC2CRKey ok, ttl=${target.ttlSec}s", Level.INFO)
+                target.rkey
+            } else {
+                LogCenter.log("getC2CRKey empty response", Level.WARN)
+                ""
+            }
+        } catch (e: Throwable) {
+            LogCenter.log("getC2CRKey error: ${e.message}", Level.WARN)
+            ""
+        }
+    }
+
+    suspend fun getC2CPicDownUrl(
+        md5: String,
+        originImageUrl: String?
+    ): String {
+        val raw = originImageUrl?.trim().orEmpty()
+        if (raw.isNotEmpty()) {
+            val baseUrl = when {
+                raw.startsWith("http://") || raw.startsWith("https://") -> raw
+                raw.startsWith("/download") -> "https://multimedia.nt.qq.com.cn$raw"
+                raw.startsWith("/") -> "https://c2cpicdw.qpic.cn$raw"
+                else -> ""
+            }
+            if (baseUrl.isNotEmpty()) {
+                if (baseUrl.contains("multimedia.nt.qq.com.cn") && !baseUrl.contains("rkey=")) {
+                    val rkey = getC2CRKey()
+                    if (rkey.isNotEmpty()) {
+                        return when {
+                            rkey.startsWith("&") -> "$baseUrl$rkey"
+                            rkey.startsWith("rkey=") -> "$baseUrl&$rkey"
+                            else -> "$baseUrl&rkey=$rkey"
+                        }
+                    }
+                }
+                return baseUrl
+            }
+        }
+        return getC2CPicDownUrl(md5)
+    }
+
     fun getGuildPicDownUrl(md5: String): String {
         return "https://gchat.qpic.cn/qmeetpic/0/0-0-${md5.uppercase()}/0?term=2"
     }
