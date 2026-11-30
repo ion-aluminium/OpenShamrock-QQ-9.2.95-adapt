@@ -275,15 +275,21 @@ internal object RichProtoSvc: BaseSvc() {
         if (rkeyReceiverRegistered.compareAndSet(false, true)) {
             DynamicReceiver.register("OidbSvcTrpcTcp.0x9067_202", IPCRequest { intent ->
                 try {
-                    val raw = intent.getByteArrayExtra("buffer") ?: return@IPCRequest
-                    val body = oidb_sso.OIDBSSOPkg()
-                    if (raw.size >= 5 && raw[4] == 120.toByte()) {
-                        val payload = DeflateTools.uncompress(raw.slice(4))
-                        body.mergeFrom(payload)
+                    val raw = intent.getByteArrayExtra("buffer")
+                    if (raw == null || raw.isEmpty()) {
+                        pendingRKeyDeferred.getAndSet(null)?.complete("")
+                        return@IPCRequest
+                    }
+                    val body = if (raw.size >= 5 && raw[4] == 120.toByte()) {
+                        oidb_sso.OIDBSSOPkg().apply { mergeFrom(DeflateTools.uncompress(raw.slice(4))) }
                     } else {
-                        body.mergeFrom(raw.slice(4))
-                        if (body.bytes_bodybuffer.get().size() == 0 && body.uint32_result.get() == 0) {
-                            body.mergeFrom(raw)
+                        val parsed = runCatching {
+                            if (raw.size > 4) oidb_sso.OIDBSSOPkg().apply { mergeFrom(raw.slice(4)) } else null
+                        }.getOrNull()
+                        if (parsed != null && (parsed.bytes_bodybuffer.get().size() > 0 || parsed.uint32_result.get() != 0)) {
+                            parsed
+                        } else {
+                            oidb_sso.OIDBSSOPkg().apply { mergeFrom(raw) }
                         }
                     }
                     if (body.uint32_result.get() != 0) {
@@ -317,20 +323,27 @@ internal object RichProtoSvc: BaseSvc() {
             return cachedC2CRKey
         }
         ensureRKeyReceiverRegistered()
-        val deferred = CompletableDeferred<String>()
-        pendingRKeyDeferred.set(deferred)
-        try {
-            val reqBytes = "0a130a05080110ca011206a80602b006011a0208022204080a0814".hex2ByteArray()
-            BaseSvc.sendTrpcOidb("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes, BaseSvc.nextSeq())
-        } catch (e: Throwable) {
-            LogCenter.log("getC2CRKey send error: ${e.message}", Level.WARN)
-            pendingRKeyDeferred.compareAndSet(deferred, null)
-            return ""
+        val newDeferred = CompletableDeferred<String>()
+        val isLeader = pendingRKeyDeferred.compareAndSet(null, newDeferred)
+        val deferred = if (isLeader) newDeferred else (pendingRKeyDeferred.get() ?: return cachedC2CRKey)
+        if (isLeader) {
+            try {
+                val reqBytes = "0a130a05080110ca011206a80602b006011a0208022204080a0814".hex2ByteArray()
+                BaseSvc.sendTrpcOidb("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes, BaseSvc.nextSeq())
+            } catch (e: Throwable) {
+                LogCenter.log("getC2CRKey send error: ${e.message}", Level.WARN)
+                pendingRKeyDeferred.compareAndSet(newDeferred, null)
+                newDeferred.complete("")
+                return ""
+            }
         }
         val res = withTimeoutOrNull(5000L) { deferred.await() }
         if (res == null) {
-            pendingRKeyDeferred.compareAndSet(deferred, null)
-            LogCenter.log("getC2CRKey timeout (5s)", Level.WARN)
+            if (isLeader) {
+                pendingRKeyDeferred.compareAndSet(newDeferred, null)
+                newDeferred.complete("")
+                LogCenter.log("getC2CRKey timeout (5s)", Level.WARN)
+            }
             return ""
         }
         return res

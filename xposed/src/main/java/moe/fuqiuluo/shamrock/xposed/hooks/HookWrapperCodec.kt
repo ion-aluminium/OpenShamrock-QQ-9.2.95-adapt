@@ -98,7 +98,7 @@ internal class HookWrapperCodec: IAction {
         }
         LogCenter.log("HookWrapperCodec: hooked onResponse on ${thizClass.name}", Level.INFO)
         thizClass.hookMethod("onResponse").before {
-            val idx = it.args.indexOfFirst { arg -> arg is FromServiceMsg }
+            val idx = it.args?.indexOfFirst { arg -> arg is FromServiceMsg } ?: -1
             if (idx < 0) return@before
             val from = it.args[idx] as FromServiceMsg
             try {
@@ -135,7 +135,7 @@ internal class HookWrapperCodec: IAction {
     }
 
     private fun pushOnReceive(fromServiceMsg: FromServiceMsg) {
-        if (fromServiceMsg.serviceCmd.contains("0x9067")) {
+        if (fromServiceMsg.serviceCmd?.contains("0x9067") == true) {
             LogCenter.log("MSF recv 0x9067: cmd=${fromServiceMsg.serviceCmd}, code=${fromServiceMsg.resultCode}, len=${fromServiceMsg.wupBuffer?.size}", Level.INFO)
         }
         PacketReceiver.internalOnReceive(fromServiceMsg)
