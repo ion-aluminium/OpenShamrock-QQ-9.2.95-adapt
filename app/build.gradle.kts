@@ -13,7 +13,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "moe.fuqiuluo.shamrock"
+        applicationId = "com.local.notehelper"
         minSdk = 27
         targetSdk = 34
         versionCode = getVersionCode()
