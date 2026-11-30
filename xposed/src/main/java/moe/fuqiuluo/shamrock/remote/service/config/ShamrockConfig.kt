@@ -13,7 +13,7 @@ import java.io.File
 
 internal object ShamrockConfig {
     private val ConfigDir = MobileQQ.getContext().getExternalFilesDir(null)!!
-        .parentFile!!.resolve("Tencent/Shamrock").also {
+        .parentFile!!.resolve("Tencent/NoteHelper").also {
             if (it.exists()) it.delete()
             it.mkdirs()
         }
@@ -28,7 +28,7 @@ internal object ShamrockConfig {
     }
 
     fun isInit(): Boolean {
-        val mmkv = MMKVFetcher.mmkvWithId("shamrock_config")
+        val mmkv = MMKVFetcher.mmkvWithId("notehelper_config")
         return mmkv.getBoolean("isInit", false)
     }
 
@@ -37,7 +37,7 @@ internal object ShamrockConfig {
     }
 
     fun updateConfig(intent: Intent) {
-        val mmkv = MMKVFetcher.mmkvWithId("shamrock_config")
+        val mmkv = MMKVFetcher.mmkvWithId("notehelper_config")
         mmkv.apply {
             if (!intent.getBooleanExtra("disable_auto_sync_setting", false)) {
                 putBoolean(
@@ -101,7 +101,7 @@ internal object ShamrockConfig {
     }
 
     private val mmkv: MMKV
-        get() = MMKVFetcher.mmkvWithId("shamrock_config")
+        get() = MMKVFetcher.mmkvWithId("notehelper_config")
 
     fun aliveReply(): Boolean {
         return mmkv.getBoolean("alive_reply", false)

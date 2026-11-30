@@ -1,240 +1,373 @@
-package moe.fuqiuluo.shamrock.remote.service.config
+package moe.fuqiuluo.shamrock.ui.app
 
-import android.content.Intent
-import com.tencent.mmkv.MMKV
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import moe.fuqiuluo.shamrock.helper.Level
-import moe.fuqiuluo.shamrock.helper.LogCenter
-import moe.fuqiuluo.shamrock.tools.GlobalJson5
-import moe.fuqiuluo.shamrock.utils.MMKVFetcher
-import mqq.app.MobileQQ
-import java.io.File
+import android.content.Context
+import moe.fuqiuluo.shamrock.ui.service.internal.broadcastToModule
 
-internal object ShamrockConfig {
-    private val ConfigDir = MobileQQ.getContext().getExternalFilesDir(null)!!
-        .parentFile!!.resolve("Tencent/NoteHelper").also {
-            if (it.exists()) it.delete()
-            it.mkdirs()
+object ShamrockConfig {
+    fun getSSLKeyPath(ctx: Context): String {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getString("key_store", "")!!
+    }
+
+    fun setSSLKeyPath(ctx: Context, path: String) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putString("key_store", path).apply()
+        pushUpdate(ctx)
+    }
+
+    fun getSSLPort(ctx: Context): Int {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getInt("ssl_port", 5701)
+    }
+
+    fun setSSLPort(ctx: Context, port: Int) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putInt("ssl_port", port).apply()
+        pushUpdate(ctx)
+    }
+
+    fun getSSLAlias(ctx: Context): String {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getString("ssl_alias", "")!!
+    }
+
+    fun setSSLAlias(ctx: Context, alias: String) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putString("ssl_alias", alias).apply()
+        pushUpdate(ctx)
+    }
+
+    fun getSSLPwd(ctx: Context): String {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getString("ssl_pwd", "")!!
+    }
+
+    fun setSSLPwd(ctx: Context, alias: String) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putString("ssl_pwd", alias).apply()
+        pushUpdate(ctx)
+    }
+
+    fun getSSLPrivatePwd(ctx: Context): String {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getString("ssl_private_pwd", "")!!
+    }
+
+    fun setSSLPrivatePwd(ctx: Context, alias: String) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putString("ssl_private_pwd", alias).apply()
+        pushUpdate(ctx)
+    }
+
+    fun getHttpAddr(ctx: Context): String {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getString("http_addr", "")!!
+    }
+
+    fun setHttpAddr(ctx: Context, v: String) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putString("http_addr", v).apply()
+        pushUpdate(ctx)
+    }
+
+    fun isPro(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("pro_api", false)
+    }
+
+    fun setPro(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("pro_api", v).apply()
+        ctx.broadcastToModule {
+            putExtra("type", "restart")
+            putExtra("__cmd", "change_port")
         }
-    private val Config = kotlin.runCatching {
-        GlobalJson5.decodeFromString<ServiceConfig>(ConfigDir.resolve("config.json").also {
-            if (!it.exists()) it.writeText("{}")
-        }.readText())
-    }.onFailure {
-        LogCenter.log("您的配置文件出现错误: ${it.stackTraceToString()}", Level.ERROR)
-    }.getOrElse {
-        ServiceConfig()
+        pushUpdate(ctx)
     }
 
-    fun isInit(): Boolean {
-        val mmkv = MMKVFetcher.mmkvWithId("notehelper_config")
-        return mmkv.getBoolean("isInit", false)
+    fun getToken(ctx: Context): String {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getString("token", null) ?: ""
     }
 
-    private fun updateConfig(config: ServiceConfig = Config) {
-        ConfigDir.resolve("config.json").writeText(GlobalJson5.encodeToString(config))
+    fun setToken(ctx: Context, v: String?) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putString("token", v).apply()
+        pushUpdate(ctx)
     }
 
-    fun updateConfig(intent: Intent) {
-        val mmkv = MMKVFetcher.mmkvWithId("notehelper_config")
-        mmkv.apply {
-            if (!intent.getBooleanExtra("disable_auto_sync_setting", false)) {
-                putBoolean(
-                    "tablet",
-                    intent.getBooleanExtra("tablet", false)
-                )                 // 强制平板模式
-                putInt("port", intent.getIntExtra("port", 5700))                        // 主动HTTP端口
-                putBoolean("ws", intent.getBooleanExtra("ws", false))                     // 主动WS开关
-                putBoolean(
-                    "http",
-                    intent.getBooleanExtra("http", false)
-                )                   // HTTP回调开关
-                putString(
-                    "http_addr",
-                    intent.getStringExtra("http_addr")
-                )                                // WebHook回调地址
-                putBoolean(
-                    "ws_client",
-                    intent.getBooleanExtra("ws_client", false)
-                )              // 被动WS开关
-                putBoolean(
-                    "use_cqcode",
-                    intent.getBooleanExtra("use_cqcode", false)
-                )             // 使用CQ码
-                putBoolean(
-                    "inject_packet",
-                    intent.getBooleanExtra("inject_packet", false)
-                )    // 拦截无用包
-                putBoolean("debug", intent.getBooleanExtra("debug", false))                  // 调试模式
-                putString(  "key_store",   intent.getStringExtra("key_store"))                                // 证书路径
-                putString(  "ssl_pwd",     intent.getStringExtra("ssl_pwd"))                                  // 证书密码
-                putString(  "ssl_private_pwd",   intent.getStringExtra("ssl_private_pwd"))                    // 证书私钥密码
-                putString(  "ssl_alias",   intent.getStringExtra("ssl_alias"))                                // 证书别名
-                putInt(     "ssl_port",    intent.getIntExtra("ssl_port", 5701))                    // 主动HTTP端口
-                putBoolean("alive_reply",   intent.getBooleanExtra("alive_reply", false))             // 自回复测试
-                putBoolean("enable_self_msg",    intent.getBooleanExtra("enable_self_msg", false))  // 推送自己发的消息
-                putBoolean("shell",        intent.getBooleanExtra("shell", false))                  // 开启Shell接口
-                putBoolean("enable_sync_msg_as_sent_msg", intent.getBooleanExtra("enable_sync_msg_as_sent_msg", false)) // 推送同步消息
-                putBoolean("forbid_useless_process", intent.getBooleanExtra("forbid_useless_process", false)) // 禁用QQ生成无用进程
+    fun isWs(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("ws", false)
+    }
+
+    fun setWs(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("ws", v).apply()
+        pushUpdate(ctx)
+    }
+
+    fun isWsClient(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("ws_client", false)
+    }
+
+    fun setWsClient(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("ws_client", v).apply()
+        pushUpdate(ctx)
+    }
+
+    fun isTablet(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("tablet", false)
+    }
+
+    fun setTablet(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("tablet", v).apply()
+        pushUpdate(ctx)
+    }
+
+    fun isUseCQCode(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("use_cqcode", false)
+    }
+
+    fun setUseCQCode(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("use_cqcode", v).apply()
+        pushUpdate(ctx)
+    }
+
+    fun isWebhook(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("webhook", false)
+    }
+
+    fun setWebhook(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("webhook", v).apply()
+        pushUpdate(ctx)
+    }
+
+    fun getWsAddr(ctx: Context): String {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getString("ws_addr", "")!!
+    }
+
+    fun setWsAddr(ctx: Context, v: String) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putString("ws_addr", v).apply()
+        pushUpdate(ctx)
+    }
+
+    fun getHttpPort(ctx: Context): Int {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getInt("port", 5700)
+    }
+
+    fun setHttpPort(ctx: Context, v: Int) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putInt("port", v).apply()
+        ctx.broadcastToModule {
+            putExtra("type", "port")
+            putExtra("port", v)
+            putExtra("__cmd", "change_port")
+        }
+        pushUpdate(ctx)
+    }
+
+    fun getWsPort(ctx: Context): Int {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getInt("ws_port", 5800)
+    }
+
+    fun setWsPort(ctx: Context, v: Int) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putInt("ws_port", v).apply()
+        ctx.broadcastToModule {
+            putExtra("type", "ws_port")
+            putExtra("port", v)
+            putExtra("__cmd", "change_port")
+        }
+        pushUpdate(ctx)
+    }
+
+    fun is2B(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("2B", false)
+    }
+
+    fun set2B(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("2B", v).apply()
+    }
+
+    fun setAutoClean(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("auto_clear", v).apply()
+    }
+
+    fun isAutoClean(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("auto_clear", false)
+    }
+
+    fun isDebug(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("debug", false)
+    }
+
+    fun setDebug(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("debug", v).apply()
+    }
+
+    fun isAntiTrace(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("anti_qq_trace", true)
+    }
+
+    fun isForbidUselessProcess(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("forbid_useless_process", false)
+    }
+
+    fun setForbidUselessProcess(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("forbid_useless_process", v).apply()
+    }
+
+    fun setAntiTrace(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("anti_qq_trace", v).apply()
+    }
+
+    fun isInjectPacket(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("inject_packet", false)
+    }
+
+    fun setInjectPacket(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("inject_packet", v).apply()
+    }
+
+    fun enableAutoStart(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("enable_auto_start", false)
+    }
+
+    fun disableAutoSyncSetting(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("disable_auto_sync_setting", false)
+    }
+
+    fun enableAliveReply(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("alive_reply", false)
+    }
+
+    fun allowShell(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("shell", false)
+    }
+
+    fun setAutoStart(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("enable_auto_start", v).apply()
+    }
+
+    fun setDisableAutoSyncSetting(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("disable_auto_sync_setting", v).apply()
+    }
+
+    fun setAliveReply(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("alive_reply", v).apply()
+    }
+
+    fun setShellStatus(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("shell", v).apply()
+    }
+
+    fun enableSelfMsg(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("enable_self_msg", false)
+    }
+
+    fun enableSyncMsgAsSentMsg(ctx: Context): Boolean {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return preferences.getBoolean("enable_sync_msg_as_sent_msg", false)
+    }
+
+    fun setEnableSelfMsg(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("enable_self_msg", v).apply()
+    }
+
+    fun setEnableSyncMsgAsSentMsg(ctx: Context, v: Boolean) {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        preferences.edit().putBoolean("enable_sync_msg_as_sent_msg", v).apply()
+    }
+
+    fun getConfigMap(ctx: Context): Map<String, Any?> {
+        val preferences = ctx.getSharedPreferences("config", 0)
+        return mapOf(
+            "tablet" to preferences.getBoolean("tablet", false),
+            "port" to preferences.getInt("port", 5700),
+            "ws" to preferences.getBoolean("ws", false),
+            "ws_port" to preferences.getInt("ws_port", 5800),
+            "ssl_port" to preferences.getInt("ssl_port", 5701),
+            "http" to preferences.getBoolean("webhook", false),
+            "http_addr" to preferences.getString("http_addr", ""),
+            "ws_client" to preferences.getBoolean("ws_client", false),
+            "use_cqcode" to preferences.getBoolean("use_cqcode", false),
+            "ws_addr" to preferences.getString("ws_addr", ""),
+            "ssl_alias" to preferences.getString("ssl_alias", ""),
+            "pro_api" to preferences.getBoolean("pro_api", false),
+            "token" to preferences.getString("token", null),
+            "ssl_pwd" to preferences.getString("ssl_pwd", ""),
+            "inject_packet" to preferences.getBoolean("inject_packet", false),
+            "debug" to preferences.getBoolean("debug", false),
+            "anti_qq_trace" to preferences.getBoolean("anti_qq_trace", true),
+            //"auto_clear" to preferences.getBoolean("auto_clear", false),
+            "ssl_private_pwd" to preferences.getString("ssl_private_pwd", ""),
+            "key_store" to preferences.getString("key_store", ""),
+            "enable_self_msg" to preferences.getBoolean("enable_self_msg", false),
+            "echo_number" to preferences.getBoolean("echo_number", false),
+            "shell" to preferences.getBoolean("shell", false),
+            "alive_reply" to preferences.getBoolean("alive_reply", false),
+            "enable_sync_msg_as_sent_msg" to preferences.getBoolean("enable_sync_msg_as_sent_msg", false),
+            "disable_auto_sync_setting" to preferences.getBoolean("disable_auto_sync_setting", false),
+            "forbid_useless_process" to preferences.getBoolean("forbid_useless_process", false)
+        )
+    }
+
+    fun pushUpdate(ctx: Context) {
+        ctx.broadcastToModule {
+            getConfigMap(ctx).forEach { (key, value) ->
+                if (value == null) {
+                    val v: String? = null
+                    this.putExtra(key, v)
+                } else {
+                    when (value) {
+                        is Int -> this.putExtra(key, value)
+                        is Long -> this.putExtra(key, value)
+                        is Short -> this.putExtra(key, value)
+                        is Byte -> this.putExtra(key, value)
+                        is String -> this.putExtra(key, value)
+                        is ByteArray -> this.putExtra(key, value)
+                        is Boolean -> this.putExtra(key, value)
+                        is Float -> this.putExtra(key, value)
+                        is Double -> this.putExtra(key, value)
+                    }
+                }
             }
-            Config.defaultToken = intent.getStringExtra("token")
-            Config.antiTrace = intent.getBooleanExtra("anti_qq_trace", true)
-            val wsPort = intent.getIntExtra("ws_port", 5800)
-            Config.activeWebSocket = if (Config.activeWebSocket == null) ConnectionConfig(
-                address = "0.0.0.0",
-                port = wsPort,
-            ) else Config.activeWebSocket?.also {
-                it.port = wsPort
-            }
-            Config.passiveWebSocket = intent.getStringExtra("ws_addr")?.split(",", "|", "，")?.filter { address ->
-                address.isNotBlank() && (address.startsWith("ws://") || address.startsWith("wss://"))
-            }?.map {
-                ConnectionConfig(address = it)
-            }?.toMutableList()
-
-            putBoolean("isInit", true)
+            putExtra("__cmd", "push_config")
         }
-        if (!intent.getBooleanExtra("disable_auto_sync_setting", false)) {
-            updateConfig()
-        }
-    }
-
-    private val mmkv: MMKV
-        get() = MMKVFetcher.mmkvWithId("notehelper_config")
-
-    fun aliveReply(): Boolean {
-        return mmkv.getBoolean("alive_reply", false)
-    }
-
-    fun allowTempSession(): Boolean {
-        return Config.allowTempSession
-    }
-
-    fun getGroupMsgRule(): GroupRule? {
-        return Config.rules?.groupRule
-    }
-
-    fun getPrivateRule(): PrivateRule? {
-        return Config.rules?.privateRule
-    }
-
-    fun enableSyncMsgAsSentMsg(): Boolean {
-        return mmkv.getBoolean("enable_sync_msg_as_sent_msg", false)
-    }
-
-    fun enableSelfMsg(): Boolean {
-        return mmkv.getBoolean("enable_self_msg", false)
-    }
-
-    fun forbidUselessProcess(): Boolean {
-        return mmkv.getBoolean("forbid_useless_process", false)
-    }
-
-    fun openWebSocketClient(): Boolean {
-        return mmkv.getBoolean("ws_client", false)
-    }
-
-    fun getWebSocketClientAddress(): List<ConnectionConfig> {
-        return Config.passiveWebSocket ?: emptyList()
-    }
-
-    fun openWebSocket(): Boolean {
-        return mmkv.getBoolean("ws", false)
-    }
-
-    fun getActiveWebSocketConfig(): ConnectionConfig? {
-        return Config.activeWebSocket
-    }
-
-    fun getToken(): String {
-        return Config.defaultToken ?: ""
-    }
-
-    fun useCQ(): Boolean {
-        return mmkv.getBoolean("use_cqcode", false)
-    }
-
-    fun allowWebHook(): Boolean {
-        return mmkv.getBoolean("http", false)
-    }
-
-    fun getWebHookAddress(): String {
-        return mmkv.getString("http_addr", "") ?: ""
-    }
-
-    fun forceTablet(): Boolean {
-        return mmkv.getBoolean("tablet", true)
-    }
-
-    fun getPort(): Int {
-        return mmkv.getInt("port", 5700)
-    }
-
-    fun isInjectPacket(): Boolean {
-        return mmkv.getBoolean("inject_packet", false)
-    }
-
-    fun isDebug(): Boolean {
-        return mmkv.getBoolean("debug", false)
-    }
-
-    fun ssl(): Boolean {
-        return getKeyStorePath()?.exists() == true
-    }
-
-    fun getKeyStorePath(): File? {
-        mmkv.getString("key_store", null)?.let {
-            return File(it)
-        }
-        return null
-    }
-
-    fun sslPwd(): CharArray? {
-        return mmkv.getString("ssl_pwd", null)?.toCharArray()
-    }
-
-    fun sslPrivatePwd(): String? {
-        return mmkv.getString("ssl_private_pwd", null)
-    }
-
-    fun sslAlias(): String? {
-        return mmkv.getString("ssl_alias", null)
-    }
-
-    fun getSslPort(): Int {
-        return mmkv.getInt("ssl_port", getPort())
-    }
-
-    fun isDev(): Boolean {
-        return mmkv.getBoolean("dev", false)
-    }
-
-    operator fun set(key: String, value: String) {
-        mmkv.putString(key, value)
-    }
-
-    operator fun set(key: String, value: Boolean) {
-        mmkv.putBoolean(key, value)
-    }
-
-    operator fun set(key: String, value: Int) {
-        mmkv.putInt(key, value)
-    }
-
-    operator fun set(key: String, value: Long) {
-        mmkv.putLong(key, value)
-    }
-
-    operator fun set(key: String, value: Float) {
-        mmkv.putFloat(key, value)
-    }
-
-    fun isAntiTrace(): Boolean {
-        return Config.antiTrace
-    }
-
-    fun allowShell(): Boolean {
-        return mmkv.getBoolean("shell", false)
     }
 }
