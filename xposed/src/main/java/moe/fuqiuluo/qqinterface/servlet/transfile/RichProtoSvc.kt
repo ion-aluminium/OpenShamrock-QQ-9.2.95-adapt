@@ -4,6 +4,7 @@ package moe.fuqiuluo.qqinterface.servlet.transfile
 import com.tencent.mobileqq.pb.ByteStringMicro
 import com.tencent.mobileqq.transfile.FileMsg
 import com.tencent.mobileqq.transfile.api.IProtoReqManager
+import com.tencent.mobileqq.transfile.api.impl.ProtoReqManagerImpl
 import com.tencent.mobileqq.transfile.protohandler.RichProto
 import com.tencent.mobileqq.transfile.protohandler.RichProtoProc
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -19,6 +20,7 @@ import moe.fuqiuluo.shamrock.tools.slice
 import moe.fuqiuluo.shamrock.tools.toHexString
 import moe.fuqiuluo.shamrock.utils.PlatformUtils
 import moe.fuqiuluo.shamrock.xposed.helper.AppRuntimeFetcher
+import protobuf.oidb.TrpcOidb
 import protobuf.oidb.cmd0xfc2.Oidb0xfc2ChannelInfo
 import protobuf.oidb.cmd0xfc2.Oidb0xfc2MsgApplyDownloadReq
 import protobuf.oidb.cmd0xfc2.Oidb0xfc2ReqBody
@@ -32,9 +34,6 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import moe.fuqiuluo.shamrock.utils.DeflateTools
-import moe.fuqiuluo.shamrock.xposed.helper.internal.DynamicReceiver
-import moe.fuqiuluo.shamrock.xposed.helper.internal.IPCRequest
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 internal object RichProtoSvc: BaseSvc() {
@@ -268,81 +267,117 @@ internal object RichProtoSvc: BaseSvc() {
         return emptyList()
     }
 
-    private val rkeyReceiverRegistered = AtomicBoolean(false)
     private val pendingRKeyDeferred = AtomicReference<CompletableDeferred<String>?>(null)
-
-    private fun ensureRKeyReceiverRegistered() {
-        if (rkeyReceiverRegistered.compareAndSet(false, true)) {
-            DynamicReceiver.register("OidbSvcTrpcTcp.0x9067_202", IPCRequest { intent ->
-                try {
-                    val raw = intent.getByteArrayExtra("buffer")
-                    if (raw == null || raw.isEmpty()) {
-                        pendingRKeyDeferred.getAndSet(null)?.complete("")
-                        return@IPCRequest
-                    }
-                    val body = if (raw.size >= 5 && raw[4] == 120.toByte()) {
-                        oidb_sso.OIDBSSOPkg().apply { mergeFrom(DeflateTools.uncompress(raw.slice(4))) }
-                    } else {
-                        val parsed = runCatching {
-                            if (raw.size > 4) oidb_sso.OIDBSSOPkg().apply { mergeFrom(raw.slice(4)) } else null
-                        }.getOrNull()
-                        if (parsed != null && (parsed.bytes_bodybuffer.get().size() > 0 || parsed.uint32_result.get() != 0)) {
-                            parsed
-                        } else {
-                            oidb_sso.OIDBSSOPkg().apply { mergeFrom(raw) }
-                        }
-                    }
-                    if (body.uint32_result.get() != 0) {
-                        LogCenter.log("getC2CRKey failed, ret=${body.uint32_result.get()}", Level.WARN)
-                        pendingRKeyDeferred.getAndSet(null)?.complete("")
-                        return@IPCRequest
-                    }
-                    val entries = extractRKeys(body.bytes_bodybuffer.get().toByteArray())
-                    val target = entries.firstOrNull { it.type == 10 } ?: entries.firstOrNull()
-                    if (target != null && target.rkey.isNotEmpty()) {
-                        val ttlMs = (target.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
-                        cachedC2CRKey = target.rkey
-                        cachedC2CRKeyExpireAt = System.currentTimeMillis() + ttlMs
-                        LogCenter.log("getC2CRKey ok, ttl=${target.ttlSec}s", Level.INFO)
-                        pendingRKeyDeferred.getAndSet(null)?.complete(target.rkey)
-                    } else {
-                        LogCenter.log("getC2CRKey empty response, body=${body.bytes_bodybuffer.get().toByteArray().toHexString().take(80)}", Level.WARN)
-                        pendingRKeyDeferred.getAndSet(null)?.complete("")
-                    }
-                } catch (e: Throwable) {
-                    LogCenter.log("getC2CRKey parse error: ${e.message}", Level.WARN)
-                    pendingRKeyDeferred.getAndSet(null)?.complete("")
-                }
-            })
-        }
-    }
 
     suspend fun getC2CRKey(): String {
         val now = System.currentTimeMillis()
         if (cachedC2CRKey.isNotEmpty() && now < cachedC2CRKeyExpireAt) {
             return cachedC2CRKey
         }
-        ensureRKeyReceiverRegistered()
         val newDeferred = CompletableDeferred<String>()
         val isLeader = pendingRKeyDeferred.compareAndSet(null, newDeferred)
         val deferred = if (isLeader) newDeferred else (pendingRKeyDeferred.get() ?: return cachedC2CRKey)
+
+        var protoReqMgr: IProtoReqManager? = null
+        var protoReq: ProtoReqManagerImpl.ProtoReq? = null
+
         if (isLeader) {
             try {
                 val reqBytes = "0a130a05080110ca011206a80602b006011a0208022204080a0814".hex2ByteArray()
-                BaseSvc.sendTrpcOidb("OidbSvcTrpcTcp.0x9067_202", 0x9067, 202, reqBytes, BaseSvc.nextSeq())
+                val oidbBytes = ProtoBuf.encodeToByteArray(
+                    TrpcOidb(
+                        cmd = 0x9067,
+                        service = 202,
+                        buffer = reqBytes,
+                        flag = 0
+                    )
+                )
+                val req = ProtoReqManagerImpl.ProtoReq().apply {
+                    ssoCmd = "OidbSvcTrpcTcp.0x9067_202"
+                    reqBody = oidbBytes
+                    setEasyRetryMode()
+                    tryTime = 6000
+                    callback = ProtoReqManagerImpl.IProtoRespBack { protoResp, _ ->
+                        var resultRKey = ""
+                        try {
+                            val from = protoResp?.resp
+                            if (from == null) {
+                                LogCenter.log("getC2CRKey ProtoReq resp is null", Level.WARN)
+                                return@IProtoRespBack
+                            }
+                            val raw = from.wupBuffer
+                            if (raw == null || raw.isEmpty()) {
+                                LogCenter.log("getC2CRKey ProtoReq empty wupBuffer, code=${from.resultCode}", Level.WARN)
+                                return@IProtoRespBack
+                            }
+                            val body = when {
+                                raw.size >= 5 && raw[4] == 120.toByte() ->
+                                    oidb_sso.OIDBSSOPkg().apply { mergeFrom(DeflateTools.uncompress(raw.slice(4))) }
+                                raw[0] == 120.toByte() ->
+                                    oidb_sso.OIDBSSOPkg().apply { mergeFrom(DeflateTools.uncompress(raw)) }
+                                else -> {
+                                    val parsed = runCatching {
+                                        if (raw.size > 4) oidb_sso.OIDBSSOPkg().apply { mergeFrom(raw.slice(4)) } else null
+                                    }.getOrNull()
+                                    if (parsed != null && (parsed.bytes_bodybuffer.get().size() > 0 || parsed.uint32_result.get() != 0)) {
+                                        parsed
+                                    } else {
+                                        oidb_sso.OIDBSSOPkg().apply { mergeFrom(raw) }
+                                    }
+                                }
+                            }
+                            if (body.uint32_result.get() != 0) {
+                                LogCenter.log(
+                                    "getC2CRKey ProtoReq failed, code=${from.resultCode}, ret=${body.uint32_result.get()}",
+                                    Level.WARN
+                                )
+                                return@IProtoRespBack
+                            }
+                            val bodyBytes = body.bytes_bodybuffer.get().toByteArray()
+                            val entries = extractRKeys(bodyBytes)
+                            val target = entries.firstOrNull { it.type == 10 } ?: entries.firstOrNull()
+                            if (target != null && target.rkey.isNotEmpty()) {
+                                val ttlMs = (target.ttlSec.coerceAtLeast(60L) - 30L) * 1000L
+                                cachedC2CRKey = target.rkey
+                                cachedC2CRKeyExpireAt = System.currentTimeMillis() + ttlMs
+                                resultRKey = target.rkey
+                                LogCenter.log("getC2CRKey ok via ProtoReq, ttl=${target.ttlSec}s", Level.INFO)
+                            } else {
+                                LogCenter.log(
+                                    "getC2CRKey ProtoReq empty entries, code=${from.resultCode}, body=${bodyBytes.toHexString().take(80)}",
+                                    Level.WARN
+                                )
+                            }
+                        } catch (e: Throwable) {
+                            LogCenter.log("getC2CRKey ProtoReq parse error: ${e.message}", Level.WARN)
+                        } finally {
+                            pendingRKeyDeferred.compareAndSet(newDeferred, null)
+                            if (!newDeferred.isCompleted) {
+                                newDeferred.complete(resultRKey)
+                            }
+                        }
+                    }
+                }
+                protoReq = req
+                val mgr = AppRuntimeFetcher.appRuntime.getRuntimeService(IProtoReqManager::class.java, "all")
+                protoReqMgr = mgr
+                mgr.sendProtoReq(req)
             } catch (e: Throwable) {
-                LogCenter.log("getC2CRKey send error: ${e.message}", Level.WARN)
+                LogCenter.log("getC2CRKey ProtoReq send error: ${e.message}", Level.WARN)
                 pendingRKeyDeferred.compareAndSet(newDeferred, null)
-                newDeferred.complete("")
+                if (!newDeferred.isCompleted) newDeferred.complete("")
                 return ""
             }
         }
-        val res = withTimeoutOrNull(5000L) { deferred.await() }
+
+        val res = withTimeoutOrNull(6000L) { deferred.await() }
         if (res == null) {
             if (isLeader) {
+                val localReq = protoReq
+                runCatching { if (localReq != null) protoReqMgr?.cancelReq(localReq) }
                 pendingRKeyDeferred.compareAndSet(newDeferred, null)
-                newDeferred.complete("")
-                LogCenter.log("getC2CRKey timeout (5s)", Level.WARN)
+                if (!newDeferred.isCompleted) newDeferred.complete("")
+                LogCenter.log("getC2CRKey ProtoReq timeout (6s)", Level.WARN)
             }
             return ""
         }
