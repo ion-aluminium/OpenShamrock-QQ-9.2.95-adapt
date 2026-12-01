@@ -115,7 +115,7 @@ internal abstract class BaseSvc {
             to.putWupBuffer(oidb.toByteArray())
             to.addAttribute("req_pb_protocol_flag", true)
             if (seq != -1) {
-                to.addAttribute("shamrock_seq", seq)
+                to.addAttribute("notehelper_seq", seq)
             }
             app.sendToService(to)
         }
@@ -133,7 +133,7 @@ internal abstract class BaseSvc {
 
             to.addAttribute("req_pb_protocol_flag", true)
             if (seq != -1) {
-                to.addAttribute("shamrock_seq", seq)
+                to.addAttribute("notehelper_seq", seq)
             }
             app.sendToService(to)
         }
@@ -142,7 +142,7 @@ internal abstract class BaseSvc {
             val toServiceMsg = ToServiceMsg("mobileqq.service", app.currentUin, cmd)
             toServiceMsg.putWupBuffer(buffer)
             toServiceMsg.addAttribute("req_pb_protocol_flag", isPb)
-            toServiceMsg.addAttribute("shamrock_seq", seq)
+            toServiceMsg.addAttribute("notehelper_seq", seq)
             app.sendToService(toServiceMsg)
         }
     }
@@ -160,7 +160,7 @@ internal abstract class BaseSvc {
                         val buffer = it.getByteArrayExtra("buffer")!!
                         continuation.resume(buffer)
                     })
-                    toServiceMsg.addAttribute("shamrock_seq", seq)
+                    toServiceMsg.addAttribute("notehelper_seq", seq)
                     send(toServiceMsg)
                 }
             }
@@ -189,7 +189,7 @@ internal abstract class BaseSvc {
         val toServiceMsg = createToServiceMsg(cmd)
         toServiceMsg.putWupBuffer(buffer)
         toServiceMsg.addAttribute("req_pb_protocol_flag", true)
-        toServiceMsg.addAttribute("shamrock_seq", seq)
+        toServiceMsg.addAttribute("notehelper_seq", seq)
         app.sendToService(toServiceMsg)
     }
 }

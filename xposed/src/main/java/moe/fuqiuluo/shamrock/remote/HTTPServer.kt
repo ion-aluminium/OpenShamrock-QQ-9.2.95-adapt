@@ -33,8 +33,14 @@ internal object HTTPServer {
     internal var startTime = 0L
 
     private val actionMutex = Mutex()
-    private lateinit var server: ApplicationEngine
+    private var server: ApplicationEngine? = null
     internal var currServerPort: Int = 0
+
+    /**
+     * 二期去特征化：不再启动任何本地 TCP 监听端口。
+     * 仅保留对象与状态字段，避免 UI 状态栏 / 内部检查空指针。
+     */
+    private const val ENABLE_ACTIVE_LISTEN = false
 
     private fun Application.configModule() {
         install(Auth).let {
@@ -122,6 +128,10 @@ internal object HTTPServer {
     suspend fun start(port: Int) {
         if (isServiceStarted) return
         actionMutex.withLock {
+            if (!ENABLE_ACTIVE_LISTEN) {
+                // 主动 HTTP 端口监听已停用：不创建 Ktor 引擎，也不绑定任何本地端口。
+                return@withLock
+            }
             val environment = applicationEngineEnvironment {
                 log = LoggerFactory.getLogger("ktor.application")
                 connector {
@@ -132,12 +142,12 @@ internal object HTTPServer {
                 module { configModule() }
             }
             server = embeddedServer(Netty, environment)
-            server.start(wait = false)
+            server?.start(wait = false)
         }
         startTime = System.currentTimeMillis()
         isServiceStarted = true
         currServerPort = port
-        LogCenter.log("Start HTTP Server: http://0.0.0.0:$currServerPort/")
+        LogCenter.log("HTTP service disabled (no listener), configured port: ${currServerPort}")
         DataRequester.request("success", values = mapOf(
             "port" to currServerPort,
             "voice" to NativeLoader.isVoiceLoaded
@@ -145,7 +155,7 @@ internal object HTTPServer {
     }
 
     fun isActive(): Boolean {
-        return server.application.isActive
+        return server?.application?.isActive == true
     }
 
     fun changePort(port: Int) {
@@ -158,7 +168,8 @@ internal object HTTPServer {
 
     suspend fun stop() {
         actionMutex.withLock {
-            server.stop()
+            server?.stop()
+            server = null
             isServiceStarted = false
         }
     }

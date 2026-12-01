@@ -80,11 +80,11 @@ fun HomeFragment(
                     A：在Xposed/Lsposed中激活模块，选中目标应用重新后强行停止目标应用并重新启动即可。
                     Q：冻结封号是怎么回事？
                     A：也许未来的某个时刻，会加强检测吧。亦或许你发了什么不干净的东西呢。
-                    Q：Shamrock有模块冲突？
+                    Q：笔记助手有模块冲突？
                     A：目前没有发现模块冲突。
-                    Q：Shamrock需求权限？
-                    A：Shamrock使用到了Net权限，去实现HTTPAPI和WebSocket的一些请求，请确保你所设置的端口未被占用。当你使用来自一些Android机器人框架的插件，请确保本APP的存活，否则将无法运行；当你使用来自OneBot标准的相关接口时，无需保证APP的存活。
-                    Q：Shamrock运行原理？
+                    Q：笔记助手需求权限？
+                    A：笔记助手使用到了Net权限，去实现HTTPAPI和WebSocket的一些请求，请确保你所设置的端口未被占用。当你使用来自一些Android机器人框架的插件，请确保本APP的存活，否则将无法运行；当你使用来自OneBot标准的相关接口时，无需保证APP的存活。
+                    Q：笔记助手运行原理？
                     A：使用Xposed框架，将代码插入到QQ运行时，并在QQ内使用Ktor框架放出外部可用的API接口，采用Provider/DynamicBroadcast与实现模块与目标进程数据交互，无需额外的储存权限。
                     Q：兼容性框架支持有哪些？
                     A：

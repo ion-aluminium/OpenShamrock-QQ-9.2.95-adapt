@@ -34,15 +34,15 @@ internal abstract class HttpTransmitServlet : BaseTransmitServlet {
                     contentType(ContentType.Application.Json)
                     setBody(body)
 
-                    header("User-Agent", "Shamrock/$ShamrockVersion")
+                    header("User-Agent", "NoteHelper/$ShamrockVersion")
                     header("X-QQ-Version", PlatformUtils.getClientVersion(MobileQQ.getContext()))
                     val runtime = AppRuntimeFetcher.appRuntime
                     val curUin = runtime.currentAccountUin
                     header("X-Self-ID", curUin)
                     header("X-OneBot-Version", "11")
-                    header("X-Impl", "Shamrock")
+                    header("X-Impl", "NoteHelper")
                     header("X-Client-Role", "Universal")
-                    header("Sec-WebSocket-Protocol", "11.Shamrock")
+                    header("Sec-WebSocket-Protocol", "11.NoteHelper")
                 }
                 return if (response.status.value == 204) {
                     null

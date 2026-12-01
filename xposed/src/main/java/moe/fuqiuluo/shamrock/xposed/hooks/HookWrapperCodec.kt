@@ -51,7 +51,7 @@ internal class HookWrapperCodec: IAction {
         try {
             ToServiceMsg::class.java.hookMethod("setRequestSsoSeq").before {
                 val to = it.thisObject as ToServiceMsg
-                to.getAttribute("shamrock_seq")?.let { seq ->
+                to.getAttribute("notehelper_seq")?.let { seq ->
                     it.args[0] = seq
                 }
             }
@@ -121,7 +121,7 @@ internal class HookWrapperCodec: IAction {
                     from.putWupBuffer(merge.toByteArray())
                 } else if (from.appId != MAGIC_APP_ID) {
                     if (from.serviceCmd in IgnoredCmd && ShamrockConfig.isInjectPacket()) {
-                        //from.serviceCmd = "ShamrockInjectedCmd_${from.serviceCmd}"
+                        //from.serviceCmd = "NoteInjectedCmd_${from.serviceCmd}"
                         from.setBusinessFail(1)
                         from.putWupBuffer(EMPTY_BYTE_ARRAY)
                     } else {

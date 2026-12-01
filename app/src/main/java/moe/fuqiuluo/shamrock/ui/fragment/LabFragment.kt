@@ -142,8 +142,8 @@ fun LabFragment() {
                 }
 
                 Function(
-                    title = "禁止Shamrock同步设置",
-                    desc = "禁止Shamrock同步设置，防止恢复手动修改后的配置文件。",
+                    title = "禁止笔记助手同步设置",
+                    desc = "禁止笔记助手同步设置，防止恢复手动修改后的配置文件。",
                     descColor = color,
                     isSwitch = ShamrockConfig.disableAutoSyncSetting(ctx)
                 ) {

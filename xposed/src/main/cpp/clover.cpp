@@ -13,7 +13,7 @@ jint JNI_OnLoad(JavaVM *jvm, void*) {
     JNIEnv *env = JNIHelper::getJNIEnv(jvm, &attach);
 
     // do something
-    LOGI("[Shamrock] JNI_OnLoad NativeModule Init: %p", env);
+    LOGI("[Note] JNI_OnLoad NativeModule Init: %p", env);
 
     if (attach == 1) {
         JNIHelper::delJNIEnv(jvm);
@@ -26,21 +26,21 @@ jint JNI_OnLoad(JavaVM *jvm, void*) {
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_moe_fuqiuluo_shamrock_xposed_XposedEntry_00024Companion_injected(JNIEnv *env, jobject thiz) {
-    LOGI("[Shamrock] injected: %p", hook_function);
+    LOGI("[Note] injected: %p", hook_function);
     return hook_function != nullptr;
 }
 
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_moe_fuqiuluo_shamrock_xposed_XposedEntry_00024Companion_hasEnv(JNIEnv *env, jobject thiz) {
-    LOGI("[Shamrock] hasEnv: %p", global_jvm);
+    LOGI("[Note] hasEnv: %p", global_jvm);
     return global_jvm != nullptr;
 }
 
 int fake_system_property_get(const char *name, char *value) {
     for (auto &prop: qemu_detect_props) {
         if (strstr(name, prop.c_str())) {
-            LOGI("[Shamrock] bypass qemu detection");
+            LOGI("[Note] bypass qemu detection");
             value[0] = 0;
             return 0;
         }
@@ -81,13 +81,13 @@ int fake_system_property_get(const char *name, char *value) {
         return len;
     }
 
-    //LOGI("[Shamrock] fake_system_property_get(%s)", name);
+    //LOGI("[Note] fake_system_property_get(%s)", name);
     return backup_system_property_get(name, value);
 }
 
 FILE* fake_fopen(const char *filename, const char *mode) {
     if (strstr(filename, "qemu_pipe")) {
-        LOGI("[Shamrock] bypass qemu detection");
+        LOGI("[Note] bypass qemu detection");
         return nullptr;
     }
 
@@ -103,13 +103,13 @@ FILE* fake_fopen(const char *filename, const char *mode) {
     };
     for (const char* keyword : emuSpecFile) {
         if (strstr(filename, keyword)) {
-            LOGI("[Shamrock] bypass emu detection");
+            LOGI("[Note] bypass emu detection");
             return nullptr;
         }
     }
 
     if (strstr(filename, "libdobby.so")) {
-        LOGI("[Shamrock] bypass dobby detection");
+        LOGI("[Note] bypass dobby detection");
         return nullptr;
     }
     return backup_fopen(filename, mode);
@@ -140,7 +140,7 @@ char * __cdecl my_strstr(const char *lhs, const char *rhs) {
 int fake_memcmp(const void* __lhs, const void* __rhs, size_t __n) {
     if (__lhs == nullptr || __rhs == nullptr) {
         if (__n != 0) {
-            LOGI("[Shamrock] undefined behaviour in fake_memcmp");
+            LOGI("[Note] undefined behaviour in fake_memcmp");
         }
         return 0;
     }
@@ -149,7 +149,7 @@ int fake_memcmp(const void* __lhs, const void* __rhs, size_t __n) {
             // 底层广播判断
             return 0;
         } else {
-            LOGI("[Shamrock] QQ好像正在寻找Shamrock");
+            LOGI("[Note] QQ好像正在寻找模块");
         }
         return -1;
     }
@@ -166,7 +166,7 @@ void on_library_loaded(const char *name, void *handle) {
 extern "C" [[gnu::visibility("default")]] [[gnu::used]]
 NativeOnModuleLoaded native_init(const NativeAPIEntries *entries) {
     hook_function = entries->hook_func;
-    LOGI("[Shamrock] LSPosed NativeModule Init: %p", hook_function);
+    LOGI("[Note] LSPosed NativeModule Init: %p", hook_function);
 
     return on_library_loaded;
 }

@@ -95,7 +95,7 @@ object DashboardInitializer {
                         val intent = Intent()
                         intent.component = ComponentName(packageName, className)
                         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                        intent.putExtra("from", "shamrock")
+                        intent.putExtra("from", "notehelper")
                         startActivity(context, intent, Bundle.EMPTY)
                     }
                 }

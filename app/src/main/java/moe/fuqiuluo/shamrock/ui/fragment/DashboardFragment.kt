@@ -232,7 +232,7 @@ private fun APIInfoCard(
             val webHookAddress = remember { mutableStateOf(ShamrockConfig.getHttpAddr(ctx)) }
             TextItem(
                 title = "回调HTTP地址",
-                desc = "例如：http://shamrock.moe:80。",
+                desc = "例如：http://127.0.0.1:80。",
                 text = webHookAddress,
                 hint = "请输入回调地址",
                 error = "输入的地址不合法",
@@ -253,7 +253,7 @@ private fun APIInfoCard(
             val wsAddress = remember { mutableStateOf(ShamrockConfig.getWsAddr(ctx)) }
             TextItem(
                 title = "被动WebSocket地址",
-                desc = "例如：ws://shamrock.moe:81，多个使用逗号分隔。",
+                desc = "例如：ws://127.0.0.1:81，多个使用逗号分隔。",
                 text = wsAddress,
                 hint = "请输入被动地址",
                 error = "输入的地址不合法",
@@ -322,7 +322,7 @@ private fun FunctionCard(
 
             Function(
                 title = "HTTP回调",
-                desc = "OneBot标准的HTTPAPI回调，Shamrock作为Client。",
+                desc = "OneBot标准的HTTPAPI回调，笔记助手作为Client。",
                 isSwitch = ShamrockConfig.isWebhook(ctx)
             ) {
                 ShamrockConfig.setWebhook(ctx, it)
@@ -340,7 +340,7 @@ private fun FunctionCard(
 
             Function(
                 title = "主动WebSocket",
-                desc = "OneBot标准WebSocket，Shamrock作为Server。",
+                desc = "OneBot标准WebSocket，笔记助手作为Server。",
                 isSwitch = ShamrockConfig.isWs(ctx)
             ) {
                 ShamrockConfig.setWs(ctx, it)
@@ -349,7 +349,7 @@ private fun FunctionCard(
 
             Function(
                 title = "被动WebSocket",
-                desc = "OneBot标准WebSocket，Shamrock作为Client。",
+                desc = "OneBot标准WebSocket，笔记助手作为Client。",
                 isSwitch = ShamrockConfig.isWsClient(ctx)
             ) {
                 ShamrockConfig.setWsClient(ctx, it)

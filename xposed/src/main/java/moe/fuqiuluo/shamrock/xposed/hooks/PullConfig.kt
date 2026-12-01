@@ -69,13 +69,13 @@ class PullConfig: IAction {
 
             DataRequester.request("init", onFailure = {
                 if (!ShamrockConfig.isInit()) {
-                    ctx.toast("请启动Shamrock主进程以初始化服务，进程将退出。")
+                    ctx.toast("请启动笔记助手主进程以初始化服务，进程将退出。")
                     thread {
                         Thread.sleep(3000)
                         exitProcess(1)
                     }
                 } else {
-                    ctx.toast("Shamrock进程未启动，不会推送配置文件。")
+                    ctx.toast("笔记助手进程未启动，不会推送配置文件。")
                     initAppService(ctx)
                 }
             }, bodyBuilder = null) {

@@ -38,20 +38,20 @@ internal object KeepAlive {
                     becomeActiveLocked.isAccessible = true
                 }
                 DeviceIdleController.hookMethod("onStart").after {
-                    XposedBridge.log("[Shamrock] DeviceIdleController onStart")
+                    XposedBridge.log("[Note] DeviceIdleController onStart")
                 }
                 DeviceIdleController.hookMethod("becomeInactiveIfAppropriateLocked").before {
-                    XposedBridge.log("[Shamrock] DeviceIdleController becomeInactiveIfAppropriateLocked")
+                    XposedBridge.log("[Note] DeviceIdleController becomeInactiveIfAppropriateLocked")
                     it.result = Unit
                 }
                 DeviceIdleController.hookMethod("stepIdleStateLocked").before {
-                    XposedBridge.log("[Shamrock] DeviceIdleController stepIdleStateLocked")
+                    XposedBridge.log("[Note] DeviceIdleController stepIdleStateLocked")
                     it.result = Unit
                 }
                 return@runCatching 0
             }.getOrElse { -5 }
             if(result < 0) {
-                XposedBridge.log("[Shamrock] Unable to hookDoze: $result")
+                XposedBridge.log("[Note] Unable to hookDoze: $result")
             }
         }
     }
@@ -63,14 +63,14 @@ internal object KeepAlive {
                 increaseAdj(it.result)
             }
         }.onFailure {
-            XposedBridge.log("[Shamrock] Plan A failed: ${it.message}")
+            XposedBridge.log("[Note] Plan A failed: ${it.message}")
         }
 
         if (pref.file.canRead()) {
             allowPersistent = pref.getBoolean("persistent", false)
-            XposedBridge.log("[Shamrock] allowPersistent = $allowPersistent")
+            XposedBridge.log("[Note] allowPersistent = $allowPersistent")
         } else {
-            XposedBridge.log("[Shamrock] unable to load XSharedPreferences")
+            XposedBridge.log("[Note] unable to load XSharedPreferences")
         }
 
         kotlin.runCatching {
@@ -79,7 +79,7 @@ internal object KeepAlive {
                 increaseAdj(it.result)
             }
         }.onFailure {
-            XposedBridge.log("[Shamrock] Plan B failed: ${it.message}")
+            XposedBridge.log("[Note] Plan B failed: ${it.message}")
         }
     }
 
@@ -122,12 +122,12 @@ internal object KeepAlive {
             if (!it.isAccessible) it.isAccessible = true
         }.get(record) as ApplicationInfo
         if(applicationInfo.processName in KeepPackage) {
-            XposedBridge.log("[Shamrock] Process is keeping: $record")
+            XposedBridge.log("[Note] Process is keeping: $record")
             KeepRecords.add(record)
             keepByAdj(record)
             // Error
             if (allowPersistent) {
-                XposedBridge.log("[Shamrock] Open NoDied Mode!!!")
+                XposedBridge.log("[Note] Open NoDied Mode!!!")
                 keepByPersistent(record)
             }
             checkThread()

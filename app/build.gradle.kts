@@ -49,7 +49,7 @@ android {
                     "x64" -> "x86_64"
                     else -> abi
                 }
-                it.outputFileName = "Shamrock-v${versionName}-${abiName}.apk"
+                it.outputFileName = "NoteHelper-v${versionName}-${abiName}.apk"
             }
     }
 

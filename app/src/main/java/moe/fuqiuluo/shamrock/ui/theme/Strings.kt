@@ -15,7 +15,7 @@ private val LocalStringDefault = Default()
 private val LocalString2B = Chūnibyō()
 
 val RANDOM_TITLE = arrayOf(
-    "Clover", "CuteKitty", "Shamrock",
+    "Clover", "CuteKitty", "NoteHelper",
     "Threeleaf", "CuteCat", "FuckingCat",
     "XVideos", "Onlyfans", "Pornhub",
     "Xposed", "LittleFox", "Springboot",
@@ -122,7 +122,7 @@ private open class Default: VarString(
     injectPacket = "拦截QQ无用收包",
     injectPacketDesc = "测试阶段，可能导致网络异常或掉线。",
     persistentText = "免死金牌",
-    persistentTextDesc = "由系统复活QQ和Shamrock，需要重新启动系统。"
+    persistentTextDesc = "由系统复活QQ和笔记助手，需要重新启动系统。"
 )
 
 open class VarString(
