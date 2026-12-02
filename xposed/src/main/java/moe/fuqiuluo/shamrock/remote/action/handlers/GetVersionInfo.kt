@@ -17,10 +17,10 @@ internal object GetVersionInfo : IActionHandler() {
     operator fun invoke(echo: JsonElement = EmptyJsonString): String {
         return ok(
             VersionInfo(
-                appFullName = "Shamrock v$ShamrockVersion",
-                appName = "Shamrock",
+                appFullName = "NoteHelper v$ShamrockVersion",
+                appName = "NoteHelper",
                 appVersion = ShamrockVersion,
-                impl = "shamrock",
+                impl = "notehelper",
                 version = ShamrockVersion,
                 onebotVersion = "11",
             ),

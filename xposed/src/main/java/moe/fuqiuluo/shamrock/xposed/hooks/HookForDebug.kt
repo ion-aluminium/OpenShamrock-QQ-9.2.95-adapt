@@ -12,7 +12,7 @@ internal class HookForDebug: IAction {
         httpEngineService.javaClass.hookMethod("sendReq").before {
             if (it.args[0] is HttpNetReq) {
                 val req = it.args[0] as HttpNetReq
-                if (req.mReqProperties["Shamrock"] == "true") {
+                if (req.mReqProperties["NoteHelper"] == "true") {
                     return@before
                 }
                 LogCenter.log("已记录一个IHttpEngineService请求")

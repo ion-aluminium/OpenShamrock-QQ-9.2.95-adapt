@@ -79,7 +79,7 @@ internal object GProSvc: BaseSvc() {
         val buffer = sendBufferAW("QChannelSvr.trpc.qchannel.commreader.ComReader.GetGuildFeeds", true, ProtoBuf.encodeToByteArray(QWebReq(
             seq = 10,
             qua = PlatformUtils.getQUA(),
-            deviceInfo = "i=&imsi=&mac=02:00:00:00:00:00&m=Shamrock&o=114514&a=1919810&sd=0&c64=1&sc=1&p=8000*8000&aid=123456789012345678901234567890abcdef&f=Tencent&mm=5610&cf=1726&cc=8&qimei=&qimei36=&sharpP=1&n=nether_world&support_xsj_live=false&client_mod=concise&timezone=America/La_Paz&material_sdk_version=&vh265=&refreshrate=10086&hwlevel=9&suphdr=1&is_teenager_mod=8&liveH265=&bmst=5&AV1=0",
+            deviceInfo = "i=&imsi=&mac=02:00:00:00:00:00&m=Xiaomi&o=114514&a=1919810&sd=0&c64=1&sc=1&p=8000*8000&aid=123456789012345678901234567890abcdef&f=Tencent&mm=5610&cf=1726&cc=8&qimei=&qimei36=&sharpP=1&n=nether_world&support_xsj_live=false&client_mod=concise&timezone=America/La_Paz&material_sdk_version=&vh265=&refreshrate=10086&hwlevel=9&suphdr=1&is_teenager_mod=8&liveH265=&bmst=5&AV1=0",
             buffer = ProtoBuf.encodeToByteArray(GetGuildFeedsReq(
                 count = 12,
                 from = startIndex,
@@ -93,7 +93,7 @@ internal object GProSvc: BaseSvc() {
             traceId = app.account + "_0_0",
             extinfo = listOf(
                 QWebExtInfo("fc-appid", "96"),
-                QWebExtInfo("environment_id", "shamrock"),
+                QWebExtInfo("environment_id", "notehelper"),
                 QWebExtInfo("tiny_id", getSelfTinyId().toString()),
             )
         ))) ?: return Result.failure(Exception("unable to send packet"))

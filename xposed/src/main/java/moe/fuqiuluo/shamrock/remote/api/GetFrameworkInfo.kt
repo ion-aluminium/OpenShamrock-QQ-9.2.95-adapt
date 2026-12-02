@@ -20,7 +20,7 @@ fun Routing.obtainFrameworkInfo() {
 
     get("/shut") {
         moe.fuqiuluo.shamrock.remote.HTTPServer.stop()
-        LogCenter.log("正在关闭Shamrock。", toast = true)
+        LogCenter.log("正在关闭笔记助手。", toast = true)
         delay(3000)
         exitProcess(0)
     }

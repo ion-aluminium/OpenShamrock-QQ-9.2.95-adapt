@@ -31,7 +31,7 @@ internal object LogCenter {
         SimpleDateFormat("yyyy-MM-dd").format(Date())
     }_"
     private val LogFile = MobileQQ.getContext().getExternalFilesDir(null)!!
-        .parentFile!!.resolve("Tencent/Shamrock/log").also {
+        .parentFile!!.resolve("Tencent/NoteHelper/log").also {
             if (it.exists()) it.delete()
             it.mkdirs()
         }.let {

@@ -4,7 +4,6 @@ package moe.fuqiuluo.qqinterface.servlet
 
 import android.os.Bundle
 import com.tencent.mobileqq.app.QQAppInterface
-import com.tencent.mobileqq.msf.core.MsfCore
 import com.tencent.mobileqq.pb.ByteStringMicro
 import com.tencent.qphone.base.remote.ToServiceMsg
 import io.ktor.utils.io.core.BytePacketBuilder
@@ -32,6 +31,9 @@ import kotlin.coroutines.resume
 
 internal abstract class BaseSvc {
     companion object {
+        private val localSeq = java.util.concurrent.atomic.AtomicInteger((100000..900000).random())
+        fun nextSeq(): Int = localSeq.incrementAndGet()
+
         val currentUin: String
             get() = app.currentAccountUin
 
@@ -43,7 +45,7 @@ internal abstract class BaseSvc {
         }
 
         suspend fun sendOidbAW(cmd: String, cmdId: Int, serviceId: Int, data: ByteArray, trpc: Boolean = false, timeout: Long = 5000L): ByteArray? {
-            val seq = MsfCore.getNextSeq()
+            val seq = nextSeq()
             val buffer = withTimeoutOrNull(timeout) {
                 suspendCancellableCoroutine { continuation ->
                     GlobalScope.launch(Dispatchers.Default) {
@@ -51,9 +53,9 @@ internal abstract class BaseSvc {
                             val buffer = it.getByteArrayExtra("buffer")!!
                             continuation.resume(buffer)
                         })
+                        if (trpc) sendTrpcOidb(cmd, cmdId, serviceId, data, seq)
+                        else sendOidb(cmd, cmdId, serviceId, data, seq)
                     }
-                    if (trpc) sendTrpcOidb(cmd, cmdId, serviceId, data, seq)
-                    else sendOidb(cmd, cmdId, serviceId, data, seq)
                 }
             }.also {
                 if (it == null)
@@ -72,7 +74,7 @@ internal abstract class BaseSvc {
         }
 
         suspend fun sendBufferAW(cmd: String, isPb: Boolean, data: ByteArray, timeout: Long = 5000L): ByteArray? {
-            val seq = MsfCore.getNextSeq()
+            val seq = nextSeq()
             val buffer = withTimeoutOrNull<ByteArray?>(timeout) {
                 suspendCancellableCoroutine { continuation ->
                     GlobalScope.launch(Dispatchers.Default) {
@@ -113,7 +115,7 @@ internal abstract class BaseSvc {
             to.putWupBuffer(oidb.toByteArray())
             to.addAttribute("req_pb_protocol_flag", true)
             if (seq != -1) {
-                to.addAttribute("shamrock_seq", seq)
+                to.addAttribute("notehelper_seq", seq)
             }
             app.sendToService(to)
         }
@@ -131,16 +133,16 @@ internal abstract class BaseSvc {
 
             to.addAttribute("req_pb_protocol_flag", true)
             if (seq != -1) {
-                to.addAttribute("shamrock_seq", seq)
+                to.addAttribute("notehelper_seq", seq)
             }
             app.sendToService(to)
         }
 
-        fun sendBuffer(cmd: String, isPb: Boolean, buffer: ByteArray, seq: Int = MsfCore.getNextSeq()) {
+        fun sendBuffer(cmd: String, isPb: Boolean, buffer: ByteArray, seq: Int = nextSeq()) {
             val toServiceMsg = ToServiceMsg("mobileqq.service", app.currentUin, cmd)
             toServiceMsg.putWupBuffer(buffer)
             toServiceMsg.addAttribute("req_pb_protocol_flag", isPb)
-            toServiceMsg.addAttribute("shamrock_seq", seq)
+            toServiceMsg.addAttribute("notehelper_seq", seq)
             app.sendToService(toServiceMsg)
         }
     }
@@ -150,7 +152,7 @@ internal abstract class BaseSvc {
     }
 
     protected suspend fun sendAW(toServiceMsg: ToServiceMsg, timeout: Long = 5000L): ByteArray? {
-        val seq = MsfCore.getNextSeq()
+        val seq = nextSeq()
         val buffer = withTimeoutOrNull<ByteArray?>(timeout) {
             suspendCancellableCoroutine { continuation ->
                 GlobalScope.launch(Dispatchers.Default) {
@@ -158,7 +160,7 @@ internal abstract class BaseSvc {
                         val buffer = it.getByteArrayExtra("buffer")!!
                         continuation.resume(buffer)
                     })
-                    toServiceMsg.addAttribute("shamrock_seq", seq)
+                    toServiceMsg.addAttribute("notehelper_seq", seq)
                     send(toServiceMsg)
                 }
             }
@@ -187,7 +189,7 @@ internal abstract class BaseSvc {
         val toServiceMsg = createToServiceMsg(cmd)
         toServiceMsg.putWupBuffer(buffer)
         toServiceMsg.addAttribute("req_pb_protocol_flag", true)
-        toServiceMsg.addAttribute("shamrock_seq", seq)
+        toServiceMsg.addAttribute("notehelper_seq", seq)
         app.sendToService(toServiceMsg)
     }
 }

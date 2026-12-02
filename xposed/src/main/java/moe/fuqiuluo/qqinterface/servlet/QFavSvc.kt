@@ -292,7 +292,7 @@ internal object QFavSvc: BaseSvc() {
             }.build().readBytes()
             httpNetReq.mOutStream = outputStream
             httpNetReq.mStartDownOffset = 0L
-            httpNetReq.mReqProperties["Shamrock"] = "true"
+            httpNetReq.mReqProperties["NoteHelper"] = "true"
             httpNetReq.mReqProperties["Cookie"] = String.format("uin=%s;vt=%d;vi=%s;pid=%s;appid=%d", app.currentAccountUin, 8, vi, pid, APPID)
             httpNetReq.mReqProperties["host"] = "pic.pieceup.qq.com"
             httpNetReq.mReqProperties["Range"] = "bytes=0-"
@@ -334,7 +334,7 @@ internal object QFavSvc: BaseSvc() {
             )))
             httpNetReq.mOutStream = outputStream
             httpNetReq.mStartDownOffset = 0L
-            httpNetReq.mReqProperties["Shamrock"] = "true"
+            httpNetReq.mReqProperties["NoteHelper"] = "true"
             httpNetReq.mReqProperties["Cookie"] = String.format("uin=%s;vt=%d;vi=%s;appid=%d", app.currentAccountUin, 27, pSKey, APPID)
             httpNetReq.mReqProperties["host"] = "collector.weiyun.com"
             httpNetReq.mReqProperties["Range"] = "bytes=0-"

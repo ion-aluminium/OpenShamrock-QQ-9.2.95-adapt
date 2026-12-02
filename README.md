@@ -1,87 +1,104 @@
-# OpenShamrock QQ 9.2.95 Adaptation
+<div align="center">
 
-This repository is a local OpenShamrock adaptation for QQ `9.2.95`
-(versionCode `14200`).
+![][banner]
 
-The purpose of this fork is narrow: keep Shamrock loading on QQ `9.2.95` and
-keep the OneBot HTTP and reverse WebSocket paths usable for local bot testing.
-It is not an official OpenShamrock release.
+[![][actions]][actions-link]
+[![][releases]][releases-link]
+[![][downloads]][releases-link]
 
-## Source
+![][onebot-11]
+![][onebot-12]
+[![][license]](LICENSE)
 
-This fork is based on:
+[下载][download-link] | [部署][deploy-link] | [接口][api-link] | [文档][docs-link]
 
-- Base fork: [Mythologyli/OpenShamrock-fix](https://github.com/Mythologyli/OpenShamrock-fix)
-  at commit `238b954`
-- Upstream project: [whitechi73/OpenShamrock](https://github.com/whitechi73/OpenShamrock)
-- Original lineage: Shamrock / OpenShamrock by the project contributors,
-  including `fuqiuluo` and `whitechi73`
+</div>
 
-The original attribution and license details are kept in [NOTICE.md](NOTICE.md)
-and [LICENSE](LICENSE).
+## 简介
 
-## What Changed
+☘ 基于 Lsposed(**Non**-Riru) 实现 OneBot 标准的 QQ 机器人框架，原作者[**fuqiuluo**](https://github.com/fuqiuluo)已脱离开发，接下来由白池接手哦！本项目为OpenShamrock，不会有任何收费行为，欢迎大家的加入！
 
-- Matched `IKernelGroupListener` to the QQ `9.2.95` runtime interface.
-- Matched `IKernelMsgListener` to the QQ `9.2.95` runtime interface.
-- Added the minimal QQNT interface types required by those listener signatures.
-- Updated Shamrock listener overrides for the newer QQ runtime.
-- Updated QQNT message service contact references for QQ `9.2.95`, where
-  `Contact` is exposed from `com.tencent.qqnt.kernelpublic.nativeinterface`.
-- Added an Xposed entry log marker for this QQ `9.2.95` build.
+> 本项目仅提供学习与交流用途，请在24小时内删除。   
+> 本项目目的是研究 Xposed 和 LSPosed 框架的使用。 Epic 框架开发相关知识。  
+> Riru可能导致封禁，请减少使用。
+> 如有违反法律，请联系删除。
+> 请勿在任何平台宣传，宣扬，转发本项目，请勿恶意修改企业安装包造成相关企业产生损失，如有违背，必将追责到底。
+> 官方论坛，[点我直达](https://forum.libfekit.so/)！
 
-These changes target QQ `9.2.95` startup, inbound event, and message send
-compatibility. They do not claim broad QQ version support.
+## 兼容|迁移|替代 说明
 
-## Tested Setup
+- 一键移植：本项目基于 go-cqhttp 的文档进行开发实现。
+- 平行部署：可多平台部署，未来将会支持 Docker 部署的教程。  
 
-Tested locally with:
+## 权限声明
 
-- Device: Redmi K50 Pro
-- Android environment: Magisk and LSPosed
-- QQ: `9.2.95`
-- Shamrock build: local arm64 debug build from this branch
-- Bot side: AstrBot with OneBot v11 reverse WebSocket
+> 如出现未在此处声明的权限，请警惕 Shamrock 是否被修改/植入恶意代码
 
-Observed checks:
+- 网络访问权限: Shamrock 进程需要使用 HTTP API 来进行一些操作
+- [Hook 系统框架][hook-system]: 为了保证息屏状态下服务不被杀死，Shamrock 需要 Hook 系统框架
+- 后台启动 Activity: 自动唤醒 QQ 时需要使用
 
-- QQ main, MSF, and pushservice processes start without the previous listener
-  crash.
-- `logcat` no longer shows the earlier `AbstractMethodError`, `JNI FatalError`,
-  or `QQCrashHandleListener` crash path.
-- Shamrock connects to AstrBot with `WebSocketClient onOpen: 101`.
-- AstrBot reports `aiocqhttp(OneBot v11) adapter connected`.
-- Real QQ group message events reach AstrBot.
-- OneBot HTTP `/send_group_msg` and `/send_private_msg` return `retcode=0`.
-- OneBot HTTP `/get_msg` can read back the sent group and private messages by
-  `message_id`.
+## 语音解码
 
-## Build
+请参考文档中 [语音支持][voice-support] 部分
 
-Use JDK 17.
+## 贡献说明
 
-```bash
-env JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home bash ./gradlew :app:assembleArm64Debug --no-daemon
-```
+<img src="https://github.com/whitechi73/OpenShamrock/assets/98259561/f04d60bc-ec40-41fc-bc15-62c146f1a1f1" width="160px" alt="Shamrock"> **我可爱吗？欢迎你的到来，这里是一个很大的地方，有着无限可能，主要是有你啦！**
 
-Expected APK path:
+## 开源协议
+
+本项目使用 [GPL-3.0](LICENSE) 协议开放源代码
 
 ```text
-app/build/outputs/apk/arm64/debug/Shamrock-v*-arm64.apk
+Shamrock - OneBot standard QQ robot framework based on Xposed implementation
+Copyright (C) 2023 Shamrock Team
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ```
 
-## Known Limits
+## 贡献者
 
-- Only QQ `9.2.95` was tested for this adaptation.
-- QQ updates may change listener signatures again.
-- LSPosed, Android, or upstream Shamrock changes may require another pass.
-- This fork is for learning, research, and self-owned device testing.
-- Some information APIs still depend on QQ internals that changed in `9.2.95`;
-  for example, friend or group metadata calls may require separate adaptation.
+[![][contrib-image]][contrib-link]
 
-## License
+[banner]: https://socialify.git.ci/whitechi73/OpenShamrock/image?description=1&forks=1&issues=1&logo=https%3A%2F%2Fwhitechi73.github.io%2FOpenShamrock%2Fshamrock.jpg&pattern=Plus&pulls=1&stargazers=1&theme=Auto
 
-This fork keeps the upstream GPL license. See [LICENSE](LICENSE).
+[actions]: https://img.shields.io/github/actions/workflow/status/whitechi73/OpenShamrock/build-apk.yml?style=for-the-badge
 
-Unless a file says otherwise, changes in this fork are distributed under the
-same GPL-3.0-or-later terms as the upstream project.
+[actions-link]: https://github.com/whitechi73/OpenShamrock/actions/workflows/build-apk.yml
+
+[releases]: https://img.shields.io/github/v/release/whitechi73/OpenShamrock?style=for-the-badge
+
+[releases-link]: https://github.com/whitechi73/OpenShamrock/releases
+
+[downloads]: https://img.shields.io/github/downloads/whitechi73/OpenShamrock/total?style=for-the-badge
+
+[license]: https://img.shields.io/github/license/whitechi73/OpenShamrock?style=for-the-badge
+
+[onebot-11]: https://img.shields.io/badge/OneBot-11-black?style=for-the-badge
+
+[onebot-12]: https://img.shields.io/badge/OneBot-12-black?style=for-the-badge
+
+[download-link]: https://whitechi73.github.io/OpenShamrock/guide/getting-started.html#%E4%B8%8B%E8%BD%BD
+
+[deploy-link]: https://whitechi73.github.io/OpenShamrock/guide/getting-started.html#%E9%83%A8%E7%BD%B2
+
+[api-link]: https://whitechi73.github.io/OpenShamrock/api
+
+[docs-link]: https://whitechi73.github.io/OpenShamrock/
+
+[hook-system]: https://github.com/whitechi73/OpenShamrock/blob/master/xposed/src/main/java/moe/fuqiuluo/shamrock/xposed/loader/KeepAlive.kt
+
+[voice-support]: https://whitechi73.github.io/OpenShamrock/advanced/voice.html
+
+[contrib-image]: https://contrib.rocks/image?repo=whitechi73/OpenShamrock
+
+[contrib-link]: https://github.com/whitechi73/OpenShamrock/graphs/contributors

@@ -59,11 +59,11 @@ internal class InitRemoteService : IAction {
                     val wsHeaders = hashMapOf(
                         "X-Client-Role" to "Universal",
                         "X-Self-ID" to curUin,
-                        "User-Agent" to "Shamrock/$ShamrockVersion",
+                        "User-Agent" to "NoteHelper/$ShamrockVersion",
                         "X-QQ-Version" to PlatformUtils.getClientVersion(MobileQQ.getContext()),
                         "X-OneBot-Version" to "11",
-                        "X-Impl" to "Shamrock",
-                        "Sec-WebSocket-Protocol" to "11.Shamrock"
+                        "X-Impl" to "NoteHelper",
+                        "Sec-WebSocket-Protocol" to "11.NoteHelper"
                     )
                     if (token.isNotBlank()) {
                         wsHeaders["authorization"] = "bearer $token"

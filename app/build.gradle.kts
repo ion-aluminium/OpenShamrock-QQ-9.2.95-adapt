@@ -13,7 +13,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "moe.fuqiuluo.shamrock"
+        applicationId = "com.local.notehelper"
         minSdk = 27
         targetSdk = 34
         versionCode = getVersionCode()
@@ -49,7 +49,7 @@ android {
                     "x64" -> "x86_64"
                     else -> abi
                 }
-                it.outputFileName = "Shamrock-v${versionName}-${abiName}.apk"
+                it.outputFileName = "NoteHelper-v${versionName}-${abiName}.apk"
             }
     }
 

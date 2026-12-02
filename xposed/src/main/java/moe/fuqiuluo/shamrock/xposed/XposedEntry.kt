@@ -68,7 +68,7 @@ internal class XposedEntry: IXposedHookLoadPackage {
                 if (app != null) {
                     execStartupInit(app)
                 } else {
-                    log("Shamrock: Unable to fetch context")
+                    log("[Note] Unable to fetch context")
                 }
             } catch (e: Throwable) {
                 log(e)
@@ -123,8 +123,6 @@ internal class XposedEntry: IXposedHookLoadPackage {
         LuoClassloader.hostClassLoader = classLoader
 
         if(injectClassloader(XposedEntry::class.java.classLoader)) {
-            log("[Shamrock] QQ 9.2.95 exact interface patch active.")
-
             if ("1" != System.getProperty("qxbot_flag")) {
                 System.setProperty("qxbot_flag", "1")
             } else return
@@ -145,12 +143,12 @@ internal class XposedEntry: IXposedHookLoadPackage {
                     if(uselessProcess.any {
                             processName.contains(it, ignoreCase = true)
                         }) {
-                        log("[Shamrock] Useless process detected: $processName, exit.")
+                        log("[Note] Useless process detected: $processName, exit.")
                         Process.killProcess(Process.myPid())
                         exitProcess(0)
                     }
                 } else {
-                    log("[Shamrock] Useless process detection is disabled.")
+                    log("[Note] Useless process detection is disabled.")
                 }
             }
 

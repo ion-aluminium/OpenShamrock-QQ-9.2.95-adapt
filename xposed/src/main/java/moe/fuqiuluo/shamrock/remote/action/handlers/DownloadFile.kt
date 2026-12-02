@@ -40,7 +40,7 @@ internal object DownloadFile: IActionHandler() {
     ): String {
         if (url != null) {
             val headerMap = mutableMapOf(
-                "User-Agent" to "Shamrock"
+                "User-Agent" to "NoteHelper"
             )
             headers.forEach {
                 val pair = it.split("=")

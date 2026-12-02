@@ -18,7 +18,7 @@ import moe.fuqiuluo.symbols.XposedHook
 @XposedHook(priority = 2)
 internal class FetchService: IAction {
     override fun invoke(ctx: Context) {
-        NativeLoader.load("shamrock")
+        NativeLoader.load("notehelper")
 
         if (PlatformUtils.isMqq()) {
             KernelServiceImpl::class.java.hookMethod("initService").after {

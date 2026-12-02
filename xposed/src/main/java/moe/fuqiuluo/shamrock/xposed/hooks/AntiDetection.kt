@@ -39,9 +39,9 @@ class AntiDetection: IAction {
     private fun antiProviderDetection() {
         ContentResolver::class.java.hookMethod("acquireContentProviderClient").before {
             val uri = it.args[0] as String
-            if (uri == "moe.fuqiuluo.108.provider" || uri == "moe.fuqiuluo.xqbot.provider") {
+            if (uri == "com.local.notehelper.provider" || uri == "moe.fuqiuluo.xqbot.provider") {
                 it.result = null
-                LogCenter.log("AntiDetection: 检测到对Shamrock的检测，欺骗ContentResolver", Level.WARN)
+                LogCenter.log("AntiDetection: 检测到对模块的检测，欺骗ContentResolver", Level.WARN)
             }
             //else {
             //    LogCenter.log(uri)
@@ -62,9 +62,9 @@ class AntiDetection: IAction {
 
     private fun antiNativeDetection() {
         try {
-            val pref = XSharedPreferences("moe.fuqiuluo.shamrock", "shared_config")
+            val pref = XSharedPreferences("com.local.notehelper", "shared_config")
             if (!pref.file.canRead()) {
-                LogCenter.log("[Shamrock] unable to load XSharedPreferences", Level.WARN)
+                LogCenter.log("[Note] unable to load XSharedPreferences", Level.WARN)
                 return
             } else if (!pref.getBoolean("super_anti", false)) {
                 return
@@ -74,13 +74,13 @@ class AntiDetection: IAction {
             val env = XposedEntry.hasEnv()
             val injected = XposedEntry.injected()
             if (!env || !injected) {
-                LogCenter.log("[Shamrock] Shamrock反检测启动失败(env=$env, injected=$injected)", Level.ERROR)
+                LogCenter.log("[Note] 反检测启动失败(env=$env, injected=$injected)", Level.ERROR)
             } else {
                 XposedEntry.secStaticNativehookInited = true
-                LogCenter.log("[Shamrock] Shamrock反检测启动成功: ${antiNativeDetections()}", Level.INFO)
+                LogCenter.log("[Note] 反检测启动成功: ${antiNativeDetections()}", Level.INFO)
             }
         } catch (e: Throwable) {
-            LogCenter.log("[Shamrock] Shamrock反检测启动失败，请检查LSPosed版本使用大于100: ${e.message}", Level.ERROR)
+            LogCenter.log("[Note] 反检测启动失败，请检查LSPosed版本使用大于100: ${e.message}", Level.ERROR)
         }
     }
 
@@ -88,15 +88,15 @@ class AntiDetection: IAction {
         if (isAntiFindPackage) return
 
         val packageManager = context.packageManager
-        val applicationInfo = packageManager.getApplicationInfo("moe.fuqiuluo.shamrock", 0)
-        val packageInfo = packageManager.getPackageInfo("moe.fuqiuluo.shamrock", 0)
+        val applicationInfo = packageManager.getApplicationInfo("com.local.notehelper", 0)
+        val packageInfo = packageManager.getPackageInfo("com.local.notehelper", 0)
 
         packageManager.javaClass.hookMethod("getApplicationInfo").before {
             val packageName = it.args[0] as String
-            if(packageName == "moe.fuqiuluo.shamrock") {
-                LogCenter.log("AntiDetection: 检测到对Shamrock的检测，欺骗PackageManager(GA)", Level.WARN)
+            if(packageName == "com.local.notehelper") {
+                LogCenter.log("AntiDetection: 检测到对模块的检测，欺骗PackageManager(GA)", Level.WARN)
                 it.throwable = PackageManager.NameNotFoundException("Hided")
-            } else if (packageName == "moe.fuqiuluo.shamrock.hided") {
+            } else if (packageName == "com.local.notehelper.hided") {
                 it.result = applicationInfo
             }
         }
@@ -104,17 +104,17 @@ class AntiDetection: IAction {
         packageManager.javaClass.hookMethod("getPackageInfo").before {
             when(val packageName = it.args[0]) {
                 is String -> {
-                    if(packageName == "moe.fuqiuluo.shamrock") {
-                        LogCenter.log("AntiDetection: 检测到对Shamrock的检测，欺骗PackageManager(GP)", Level.WARN)
+                    if(packageName == "com.local.notehelper") {
+                        LogCenter.log("AntiDetection: 检测到对模块的检测，欺骗PackageManager(GP)", Level.WARN)
                         it.throwable = PackageManager.NameNotFoundException()
-                    } else if (packageName == "moe.fuqiuluo.shamrock.hided") {
+                    } else if (packageName == "com.local.notehelper.hided") {
                         it.result = packageInfo
                     }
                 }
                 else -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageName is VersionedPackage) {
-                        if(packageName.packageName == "moe.fuqiuluo.shamrock") {
-                            LogCenter.log("AntiDetection: 检测到对Shamrock的检测，欺骗PackageManager(GPV)", Level.WARN)
+                        if(packageName.packageName == "com.local.notehelper") {
+                            LogCenter.log("AntiDetection: 检测到对模块的检测，欺骗PackageManager(GPV)", Level.WARN)
                             it.throwable = PackageManager.NameNotFoundException()
                         }
                     }

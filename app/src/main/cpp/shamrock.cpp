@@ -13,7 +13,7 @@
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_moe_fuqiuluo_shamrock_xposed_hooks_PullConfig_testNativeLibrary(JNIEnv *env, jobject thiz) {
-    return env->NewStringUTF("加载Shamrock库成功~");
+    return env->NewStringUTF("加载笔记助手库成功~");
 }
 
 extern "C"
